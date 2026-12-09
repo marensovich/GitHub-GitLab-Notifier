@@ -1,12 +1,14 @@
 // Package server implements the HTTP endpoint that receives GitHub and
-// GitLab webhooks and forwards them as Telegram notifications.
+// GitLab webhooks and queues their notifications in the outbox.
 package server
 
 import (
 	"GitHub-GitLab-Notifier/internal/dispatcher"
 	"GitHub-GitLab-Notifier/internal/i18n"
+	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/metrics"
-	"GitHub-GitLab-Notifier/internal/notify"
+	"GitHub-GitLab-Notifier/internal/outbox"
+	"GitHub-GitLab-Notifier/internal/personal"
 	"GitHub-GitLab-Notifier/internal/platform"
 	"GitHub-GitLab-Notifier/storage"
 	"context"
@@ -16,10 +18,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,18 +31,16 @@ import (
 // but notification-relevant events are far smaller).
 const maxPayloadSize = 10 << 20
 
-// Sender delivers a notification to a Telegram chat (optionally to a forum
-// topic) in a format, and reports every attempt it made.
-type Sender interface {
-	SendNotification(chatID int64, topicID int, format string, lang i18n.Lang, n notify.Notification) ([]notify.Attempt, error)
+// Queue atomically records webhook deliveries and wakes the send workers.
+type Queue interface {
+	Notify()
+	EnqueueDelivery(storage.Delivery, []storage.OutboxItem) (int64, error)
 }
 
 // Config holds the server settings.
 type Config struct {
 	// Addr is the listen address, e.g. "0.0.0.0:8080".
 	Addr string
-	// DefaultChatID receives notifications when no chat is configured (0 = disabled).
-	DefaultChatID int64
 	// DefaultLang is used for logs and for chats without a stored language.
 	DefaultLang i18n.Lang
 	// WebhookSecret, if set, is required for every webhook (GitHub signature
@@ -57,10 +57,22 @@ type Config struct {
 	ServeMetrics bool
 	// Checks are run by GET /healthz, by name ("db", "telegram").
 	Checks map[string]Check
+	// Routes are more handlers, mounted on their paths as they are (the
+	// Discord interactions endpoint).
+	Routes map[string]http.Handler
 }
 
 // Check reports whether a dependency works; nil means healthy.
 type Check func(ctx context.Context) error
+
+// Checks returns the health checks: "db" and one per messenger, by name.
+func Checks(db Check, ms map[string]messenger.Messenger) map[string]Check {
+	checks := map[string]Check{"db": db}
+	for name, m := range ms {
+		checks[name] = m.Health
+	}
+	return checks
+}
 
 // checkTimeout bounds each health check.
 const checkTimeout = 2 * time.Second
@@ -70,7 +82,7 @@ type Server struct {
 	cfg        Config
 	dispatcher *dispatcher.Dispatcher
 	store      *storage.Store
-	sender     Sender
+	queue      Queue
 	http       *http.Server
 
 	// inflight holds delivery IDs being processed right now, so two copies
@@ -81,12 +93,12 @@ type Server struct {
 	started time.Time
 }
 
-// New creates a webhook server.
-func New(cfg Config, d *dispatcher.Dispatcher, store *storage.Store, sender Sender) *Server {
+// New creates a webhook server that stores messages and wakes q.
+func New(cfg Config, d *dispatcher.Dispatcher, store *storage.Store, q Queue) *Server {
 	if cfg.Metrics == nil {
 		cfg.Metrics = metrics.New(cfg.Version)
 	}
-	s := &Server{cfg: cfg, dispatcher: d, store: store, sender: sender, inflight: map[string]bool{}, started: time.Now()}
+	s := &Server{cfg: cfg, dispatcher: d, store: store, queue: q, inflight: map[string]bool{}, started: time.Now()}
 	s.http = &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           s.Handler(),
@@ -108,6 +120,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/webhook/health", s.handleHealthz)
 	if s.cfg.ServeMetrics {
 		mux.Handle("/metrics", s.cfg.Metrics.Handler())
+	}
+	for path, h := range s.cfg.Routes {
+		mux.Handle(path, h)
 	}
 	return mux
 }
@@ -207,9 +222,12 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	log.Print(i18n.Tf(lang, i18n.MsgWebhookReceived, p, eventName))
 
 	repoURL := platform.RepositoryURL(p, body)
-	repo := s.store.FindRepo(repoURL)
+	repo, findErr := s.store.FindRepo(repoURL)
+	if findErr != nil {
+		log.Printf(i18n.T(lang, i18n.MsgDeliveryLogFailed), findErr)
+	}
 	if repo != nil {
-		repoURL = repo.RepoURL
+		repoURL = repo.URL
 	}
 
 	entry := storage.Delivery{
@@ -226,11 +244,18 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		if err := s.store.RecordDelivery(entry); err != nil {
 			log.Printf(i18n.T(lang, i18n.MsgDeliveryLogFailed), err)
 		}
-		if status != http.StatusOK {
+		if status >= http.StatusMultipleChoices {
 			http.Error(w, text, status)
 			return
 		}
+		w.WriteHeader(status)
 		w.Write([]byte(text))
+	}
+
+	if findErr != nil {
+		// Unknown is not "not connected": the platform should try again.
+		reply(http.StatusInternalServerError, "Internal Server Error", storage.DeliveryFailed, findErr.Error())
+		return
 	}
 
 	if !s.verify(r, p, body, repo) {
@@ -246,27 +271,57 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer s.release(p, id)
-		if s.alreadyDelivered(p, id) {
+		switch status, rowID := s.deliveryState(p, id); status {
+		case storage.DeliveryQueued, storage.DeliveryDelivered:
 			log.Print(i18n.Tf(lang, i18n.MsgWebhookDuplicate, p, eventName, id))
 			reply(http.StatusOK, "DUPLICATE", storage.DeliveryDuplicate, "")
 			return
+		case storage.DeliveryFailed:
+			// Redelivering a failed webhook sends its failed messages again.
+			n, err := s.store.RequeueDead(rowID)
+			if err != nil {
+				log.Printf(i18n.T(lang, i18n.MsgDeliveryLogFailed), err)
+			}
+			if n > 0 {
+				reply(http.StatusAccepted, "REQUEUED", storage.DeliveryDuplicate, "")
+				s.queue.Notify()
+				return
+			}
+			// Nothing left to requeue (pruned): process it as a new one.
 		}
 	}
 
-	out := s.deliver(p, eventName, body, repo)
-	switch {
-	case out.sent > 0 && out.failed > 0:
-		reply(http.StatusOK, "OK", storage.DeliveryDelivered,
-			fmt.Sprintf("%d of %d sends failed: %v", out.failed, out.sent+out.failed, out.err))
-	case out.sent > 0:
-		reply(http.StatusOK, "OK", storage.DeliveryDelivered, "")
-	case out.failed > 0:
-		// Still 200: GitLab disables hooks that keep failing, and the sender
-		// is not at fault. Redelivering the webhook tries again.
-		reply(http.StatusOK, "SKIPPED", storage.DeliveryFailed, out.err.Error())
-	default:
-		reply(http.StatusOK, "SKIPPED", storage.DeliveryIgnored, "")
+	var items []storage.OutboxItem
+	if repo != nil {
+		var err error
+		if items, err = s.items(p, eventName, body, repo); err != nil {
+			reply(http.StatusInternalServerError, "Internal Server Error", storage.DeliveryFailed, err.Error())
+			return
+		}
 	}
+	switch {
+	case items == nil && !s.dispatcher.Dispatch(lang, p, eventName, body).Skip:
+		// Nobody connected this repository: its events are not sent anywhere
+		// (1.x broadcast them to every chat).
+		reply(http.StatusAccepted, "SKIPPED", storage.DeliveryIgnored, "not connected")
+		return
+	case len(items) == 0:
+		reply(http.StatusOK, "SKIPPED", storage.DeliveryIgnored, "")
+		return
+	}
+
+	// 202: the messages are stored and the outbox sends them. A failed send
+	// is retried there, so GitLab never sees an error and disables the hook.
+	entry.HTTPStatus, entry.Duration = http.StatusAccepted, time.Since(start)
+	if _, err := s.queue.EnqueueDelivery(entry, items); err != nil {
+		log.Printf(i18n.T(lang, i18n.MsgDeliveryLogFailed), err)
+		reply(http.StatusInternalServerError, "Internal Server Error", storage.DeliveryFailed, err.Error())
+		return
+	}
+	s.cfg.Metrics.ObserveWebhook(entry.Platform, entry.Event, storage.DeliveryQueued, entry.Duration)
+	w.WriteHeader(http.StatusAccepted)
+	w.Write([]byte("QUEUED"))
+	s.queue.Notify()
 }
 
 // deliveryID returns the ID the platform gives this delivery, which stays
@@ -303,15 +358,16 @@ func (s *Server) release(p platform.Platform, id string) {
 	s.mu.Unlock()
 }
 
-// alreadyDelivered checks the log. If the log cannot be read the delivery
-// is processed: a possible duplicate is better than a lost notification.
-func (s *Server) alreadyDelivered(p platform.Platform, id string) bool {
-	done, err := s.store.WasDelivered(string(p), id)
+// deliveryState returns the logged status of a delivery ID. If the log
+// cannot be read the delivery is processed: a possible duplicate is better
+// than a lost notification.
+func (s *Server) deliveryState(p platform.Platform, id string) (string, int64) {
+	status, rowID, err := s.store.DeliveryState(string(p), id)
 	if err != nil {
 		log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
-		return false
+		return "", 0
 	}
-	return done
+	return status, rowID
 }
 
 // PruneDeliveries removes log entries older than DeliveriesRetention right
@@ -352,7 +408,7 @@ func detectPlatform(r *http.Request) (platform.Platform, string) {
 //   - a request carrying a signature/token must match the repository secret
 //     or the global WEBHOOK_SECRET (if any of them is known);
 //   - a request without a signature is rejected only when WEBHOOK_SECRET is set.
-func (s *Server) verify(r *http.Request, p platform.Platform, body []byte, repo *storage.RepoInfo) bool {
+func (s *Server) verify(r *http.Request, p platform.Platform, body []byte, repo *storage.Repo) bool {
 	var secrets []string
 	if repo != nil && repo.Secret != "" {
 		secrets = append(secrets, repo.Secret)
@@ -404,108 +460,212 @@ func validGitHubSignature(secret string, body []byte, header string) bool {
 	return hmac.Equal(got, mac.Sum(nil))
 }
 
-// target is a chat that should receive a notification.
-type target struct {
-	chatID    int64
-	lang      i18n.Lang
-	format    string
-	useTopics bool
-}
-
-// targets returns the chats that receive notifications for a repository:
-// the chat the repository is connected to, otherwise every configured chat,
-// otherwise the default CHAT_ID.
-func (s *Server) targets(repo *storage.RepoInfo) []target {
-	if repo != nil {
-		chat, err := s.store.GetChat(repo.ChatID)
+// items formats the event for every destination subscribed to the
+// repository: one outbox row each. It returns nil when nobody is
+// subscribed and an empty list when the event is not sent to anyone (the
+// only chats subscribed are inactive, say).
+func (s *Server) items(p platform.Platform, eventName string, body []byte, repo *storage.Repo) ([]storage.OutboxItem, error) {
+	subs, err := s.store.Subscribers(repo.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(subs) == 0 {
+		n, err := s.store.SubscriberCount(repo.ID)
 		if err != nil {
-			return []target{s.defaultTarget(repo.ChatID)}
+			return nil, err
 		}
-		return []target{s.chatTarget(*chat)}
+		if n > 0 {
+			return []storage.OutboxItem{}, nil
+		}
+		return nil, nil
 	}
-
-	var result []target
-	for _, chat := range s.store.GetAllChats() {
-		result = append(result, s.chatTarget(chat))
-	}
-	if len(result) == 0 && s.cfg.DefaultChatID != 0 {
-		log.Println(i18n.T(s.cfg.DefaultLang, i18n.MsgNoChatsConfigured))
-		result = append(result, s.defaultTarget(s.cfg.DefaultChatID))
-	}
-	return result
-}
-
-// outcome counts the messages of one delivery.
-type outcome struct {
-	sent, failed int
-	err          error // last send error
-}
-
-// deliver formats the event for each target chat and sends it.
-func (s *Server) deliver(p platform.Platform, eventName string, body []byte, repo *storage.RepoInfo) outcome {
 	results := make(map[i18n.Lang]dispatcher.Result)
-	var out outcome
-
-	for _, t := range s.targets(repo) {
-		res, ok := results[t.lang]
+	items := []storage.OutboxItem{}
+	for _, d := range subs {
+		lang := s.langOrDefault(d.Language)
+		res, ok := results[lang]
 		if !ok {
-			res = s.dispatcher.Dispatch(t.lang, p, eventName, body)
-			results[t.lang] = res
+			res = s.dispatcher.Dispatch(lang, p, eventName, body)
+			results[lang] = res
 		}
 		if res.Skip {
 			continue
 		}
 
-		topicID := 0
-		if t.useTopics && res.Topic != platform.TopicGeneral {
-			topicID = s.store.GetTopicByEvent(t.chatID, string(res.Topic))
+		thread := ""
+		if d.UseThreads {
+			route := string(res.Topic)
+			if res.Topic == platform.TopicGeneral {
+				// Only a forum without a main chat has a general thread.
+				route = storage.GeneralRoute
+			}
+			thread = s.store.ThreadFor(d.ID, route)
 		}
-
-		err := s.send(t, topicID, res.Notification)
-		if err != nil && topicID != 0 {
-			// The topic may have been deleted or closed: fall back to the general chat.
-			err = s.send(t, 0, res.Notification)
+		look := d.Format
+		if look == "" && d.Messenger == "telegram" {
+			look = storage.FormatRich
 		}
+		payload, err := json.Marshal(outbox.Payload{Lang: lang, Look: look, N: res.Notification, Topic: string(res.Topic)})
 		if err != nil {
-			out.failed++
-			out.err = err
+			log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
 			continue
 		}
-		out.sent++
-		log.Print(i18n.Tf(s.cfg.DefaultLang, i18n.MsgWebhookNotificationSent, t.chatID))
+		items = append(items, storage.OutboxItem{
+			DestinationID: d.ID, ThreadID: thread, EventType: eventName,
+			Payload: payload, NextAttemptAt: time.Now(),
+		})
 	}
-	return out
+	return append(items, s.personalItems(p, eventName, body, repo, subs, results)...), nil
 }
 
-// send sends one notification and counts every attempt by format.
-func (s *Server) send(t target, topicID int, n notify.Notification) error {
-	attempts, err := s.sender.SendNotification(t.chatID, topicID, t.format, t.lang, n)
-	for i, a := range attempts {
-		if a.Err != nil && i < len(attempts)-1 {
-			s.cfg.Metrics.MessageRetried("telegram", a.Format)
+// reasonNotes is the note that tells a person why they got a DM.
+var reasonNotes = map[personal.Reason]string{
+	personal.Review:   i18n.MsgPersonalReview,
+	personal.Assigned: i18n.MsgPersonalAssigned,
+	personal.Mention:  i18n.MsgPersonalMention,
+	personal.Pipeline: i18n.MsgPersonalPipeline,
+}
+
+// personalItems queues a DM for each linked person the event concerns: at
+// most one per person, none for their own action (except their failed
+// pipeline), none for a muted reason, and none to a DM that already gets
+// the chat message because it is subscribed itself.
+func (s *Server) personalItems(p platform.Platform, eventName string, body []byte, repo *storage.Repo,
+	subs []storage.Destination, results map[i18n.Lang]dispatcher.Result) []storage.OutboxItem {
+	ev := personal.Extract(p, eventName, body)
+	if len(ev.Hits) == 0 {
+		return nil
+	}
+	var ids, logins []string
+	for _, h := range ev.Hits {
+		if h.AccountID != "" {
+			ids = append(ids, h.AccountID)
 		} else {
-			s.cfg.Metrics.MessageSent("telegram", a.Format, a.Err)
-		}
-		if i > 0 && a.Format == notify.FormatClassic && attempts[i-1].Format == notify.FormatRich {
-			s.cfg.Metrics.RichFallback()
+			logins = append(logins, h.Login)
 		}
 	}
-	return err
-}
-
-// chatTarget is a configured chat with its own language and settings.
-func (s *Server) chatTarget(chat storage.ChatConfig) target {
-	format := chat.Format
-	if format == "" {
-		format = storage.FormatRich
+	if ev.ActorID != "" {
+		// The actor is never a recipient here, but their login is kept
+		// current like any account seen with its ID.
+		ids = append(ids, ev.ActorID)
 	}
-	return target{chat.ChatID, s.langOrDefault(chat.Language), format, chat.UseTopics}
+	recipients, err := s.store.Recipients(ev.Platform, ev.Host, ids, logins)
+	if err != nil {
+		log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
+		return nil
+	}
+	subscribed := map[int64]bool{}
+	for _, d := range subs {
+		subscribed[d.ID] = true
+	}
+
+	recipients = s.followRenames(ev, recipients)
+
+	best := map[int64]int{} // person -> index in personal.Order
+	people := map[int64]storage.Recipient{}
+	var order []int64
+	for _, r := range recipients {
+		for _, h := range ev.Hits {
+			if !hitMatches(h, r.Account) || isActor(ev, r.Account) && h.Reason != personal.Pipeline ||
+				slices.Contains(r.Muted, string(h.Reason)) {
+				continue
+			}
+			rank := slices.Index(personal.Order, h.Reason)
+			if cur, seen := best[r.Person.ID]; !seen {
+				order = append(order, r.Person.ID)
+				best[r.Person.ID], people[r.Person.ID] = rank, r
+			} else if rank < cur {
+				best[r.Person.ID] = rank
+			}
+		}
+	}
+
+	var items []storage.OutboxItem
+	for _, id := range order {
+		r := people[id]
+		if subscribed[r.DestinationID] {
+			continue
+		}
+		d, err := s.store.DestinationByID(r.DestinationID)
+		if err != nil || d == nil {
+			continue
+		}
+		lang := s.langOrDefault(d.Language)
+		res, ok := results[lang]
+		if !ok {
+			res = s.dispatcher.Dispatch(lang, p, eventName, body)
+			results[lang] = res
+		}
+		if res.Skip && !res.PersonalOnly {
+			continue
+		}
+		n := res.Notification
+		n.Notes = append([]string{i18n.T(lang, reasonNotes[personal.Order[best[id]]])}, n.Notes...)
+		look := d.Format
+		if look == "" && d.Messenger == "telegram" {
+			look = storage.FormatRich
+		}
+		pl := outbox.Payload{Lang: lang, Look: look, N: n, Topic: string(res.Topic)}
+		if ev.Private {
+			pl.Member = &outbox.MemberCheck{RepoID: repo.ID, UserID: r.UserID}
+		}
+		payload, err := json.Marshal(pl)
+		if err != nil {
+			log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
+			continue
+		}
+		items = append(items, storage.OutboxItem{
+			DestinationID: d.ID, EventType: eventName, Payload: payload, NextAttemptAt: time.Now(),
+		})
+	}
+	return items
 }
 
-// defaultTarget is a chat with no stored settings: the default language,
-// rich messages and topic routing (it has no topics mapped anyway).
-func (s *Server) defaultTarget(chatID int64) target {
-	return target{chatID, s.cfg.DefaultLang, storage.FormatRich, true}
+// followRenames stores the login an event gives for an account it names by
+// ID, so a mention of the old login (maybe someone else's now) stops
+// matching. The returned recipients carry the new logins.
+func (s *Server) followRenames(ev personal.Event, recipients []storage.Recipient) []storage.Recipient {
+	seen := map[string]string{} // account ID -> login in the event
+	if ev.ActorID != "" && ev.ActorLogin != "" {
+		seen[ev.ActorID] = ev.ActorLogin
+	}
+	for _, h := range ev.Hits {
+		if h.AccountID != "" && h.Login != "" {
+			seen[h.AccountID] = h.Login
+		}
+	}
+	renamed := map[string]bool{}
+	for i, r := range recipients {
+		login, ok := seen[r.AccountID]
+		if !ok || login == r.Login {
+			continue
+		}
+		if !renamed[r.AccountID] {
+			if _, err := s.store.RenameAccount(ev.Platform, ev.Host, r.AccountID, login); err != nil {
+				log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
+				continue
+			}
+			renamed[r.AccountID] = true
+		}
+		recipients[i].Login = login
+	}
+	return recipients
+}
+
+// hitMatches tells whether a hit names the account: by ID when it has one,
+// else by login in any case.
+func hitMatches(h personal.Hit, a storage.Account) bool {
+	if h.AccountID != "" {
+		return h.AccountID == a.AccountID
+	}
+	return strings.EqualFold(h.Login, a.Login)
+}
+
+func isActor(ev personal.Event, a storage.Account) bool {
+	if ev.ActorID != "" {
+		return ev.ActorID == a.AccountID
+	}
+	return ev.ActorLogin != "" && strings.EqualFold(ev.ActorLogin, a.Login)
 }
 
 func (s *Server) langOrDefault(language string) i18n.Lang {

@@ -1,0 +1,35 @@
+--- en ---
+❌ CI failed
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b>
+Branch: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+Commit: fix: handle &lt;empty&gt; payload
+Duration: 2m 5s
+👤 <a href="https://github.com/octocat">@octocat</a>
+
+<b>Jobs:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ✅ CI passed · 1m 45s
+  <a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏭️ CI skipped
+  <a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ✅ CI passed · 12s
+  <a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ❌ CI failed · 1m 40s
+[Open run](https://github.com/octo/hello/actions/runs/42/attempts/1)
+[Failed job](https://github.com/octo/hello/actions/runs/42/job/2)
+
+--- ru ---
+❌ CI упал
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b>
+Ветка: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+Коммит: fix: handle &lt;empty&gt; payload
+Длительность: 2m 5s
+👤 <a href="https://github.com/octocat">@octocat</a>
+
+<b>Задачи:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ✅ CI успешно · 1m 45s
+  <a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏭️ CI пропущен
+  <a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ✅ CI успешно · 12s
+  <a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ❌ CI упал · 1m 40s
+[Открыть запуск](https://github.com/octo/hello/actions/runs/42/attempts/1)
+[Упавшая задача](https://github.com/octo/hello/actions/runs/42/job/2)
