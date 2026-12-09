@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -43,8 +44,41 @@ func (d *Discord) Send(ctx context.Context, t messenger.Target, look string, lan
 	if t.ThreadID != "" {
 		channel = t.ThreadID
 	}
-	err := sendError(d.c.do(ctx, http.MethodPost, "/channels/"+channel+"/messages", Render(lang, n), nil), t.ThreadID != "")
-	return []notify.Attempt{{Format: FormatEmbed, Err: err}}, err
+	var out struct{ ID string }
+	err := sendError(d.c.do(ctx, http.MethodPost, "/channels/"+channel+"/messages", Render(lang, n), &out), t.ThreadID != "")
+	return []notify.Attempt{{Format: FormatEmbed, Err: err, MessageID: out.ID}}, err
+}
+
+var _ messenger.NotificationEditor = (*Discord)(nil)
+
+func (d *Discord) EditNotification(ctx context.Context, to messenger.Target, ref messenger.MessageRef, lang i18n.Lang, n notify.Notification) ([]notify.Attempt, error) {
+	channel := to.ChatID
+	if to.ThreadID != "" {
+		channel = to.ThreadID
+	}
+	rendered := Render(lang, n)
+	if rendered.Components == nil {
+		rendered.Components = []Row{}
+	}
+	if rendered.Embeds == nil {
+		rendered.Embeds = []Embed{}
+	}
+	// PATCH must explicitly clear fields whose new rendering is empty.
+	// The send body omits these fields, which would retain old link buttons.
+	body := struct {
+		Content         string   `json:"content"`
+		Embeds          []Embed  `json:"embeds"`
+		Components      []Row    `json:"components"`
+		AllowedMentions Mentions `json:"allowed_mentions"`
+	}{rendered.Content, rendered.Embeds, rendered.Components, rendered.AllowedMentions}
+	err := d.c.do(ctx, http.MethodPatch, "/channels/"+channel+"/messages/"+url.PathEscape(ref.ID), body, nil)
+	var ae *apiError
+	if errors.As(err, &ae) && ae.Code == 10008 {
+		err = fmt.Errorf("%w: %w", messenger.ErrMessageNotFound, err)
+	} else {
+		err = sendError(err, to.ThreadID != "")
+	}
+	return []notify.Attempt{{Format: FormatEmbed, MessageID: ref.ID, Err: err}}, err
 }
 
 // sendError maps a Discord error to the messenger errors the outbox acts on.

@@ -7,6 +7,7 @@ package outbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"sort"
@@ -68,6 +69,7 @@ type Outbox struct {
 	// sendTimeout bounds one send, so a hung request cannot stop the
 	// messenger's worker.
 	sendTimeout time.Duration
+	editMaxAge  time.Duration
 	makeThread  ThreadMaker
 
 	mu      sync.Mutex
@@ -105,7 +107,8 @@ func New(store *storage.Store, ms map[string]messenger.Messenger, m *metrics.Met
 	m.SetOutboxCounts(store.OutboxCounts)
 	o := &Outbox{store: store, ms: ms, metrics: m, clock: clock,
 		wake: map[string]chan struct{}{}, limiters: map[string]*limiter{}, sendTimeout: sendTimeout,
-		members: map[memberKey]memberAnswer{}}
+		editMaxAge: 7 * 24 * time.Hour,
+		members:    map[memberKey]memberAnswer{}}
 	for name, msg := range ms {
 		o.wake[name] = make(chan struct{}, 1)
 		o.limiters[name] = newLimiter(msg.Caps())
@@ -139,10 +142,12 @@ func (o *Outbox) Run(ctx context.Context) {
 			done <- struct{}{}
 		}()
 	}
-	go o.prune(ctx)
+	pruned := make(chan struct{})
+	go func() { o.prune(ctx); close(pruned) }()
 	for range o.ms {
 		<-done
 	}
+	<-pruned
 }
 
 func (o *Outbox) worker(ctx context.Context, name string) {
@@ -169,6 +174,13 @@ func (o *Outbox) prune(ctx context.Context) {
 	for {
 		if _, err := o.store.PruneOutbox(o.clock()); err != nil {
 			log.Printf("❌ outbox: prune: %v", err)
+		}
+		retention := o.editMaxAge
+		if retention <= 0 {
+			retention = 7 * 24 * time.Hour
+		}
+		if _, err := o.store.PruneMessages(o.clock().Add(-retention)); err != nil {
+			log.Printf("❌ outbox: prune messages: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -258,7 +270,29 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		}
 	}
 	to := messenger.Target{ChatID: d.ChatID, ThreadID: it.ThreadID}
-	attempts, err := m.Send(ctx, to, p.Look, p.Lang, p.N)
+	previous, err := o.previousMessage(d.ID, &p)
+	if err != nil {
+		o.retry(name, it, err)
+		return
+	}
+	edited := false
+	deliver := func(to messenger.Target) ([]notify.Attempt, error) {
+		edited = false
+		if editor, ok := m.(messenger.NotificationEditor); ok && m.Caps().Edit && previous != nil &&
+			previous.ChatID == to.ChatID && previous.ThreadID == to.ThreadID &&
+			o.editMaxAge > 0 && o.clock().Sub(previous.CreatedAt) < o.editMaxAge {
+			edited = true
+			atts, err := editor.EditNotification(ctx, to, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
+			if !errors.Is(err, messenger.ErrMessageNotFound) {
+				return atts, err
+			}
+			edited = false
+			sent, sendErr := m.Send(ctx, to, p.Look, p.Lang, p.N)
+			return append(atts, sent...), sendErr
+		}
+		return m.Send(ctx, to, p.Look, p.Lang, p.N)
+	}
+	attempts, err := deliver(to)
 	o.count(name, attempts)
 	if to.ThreadID != "" && messenger.Classify(err) == messenger.ClassThreadNotFound {
 		// The thread was deleted or closed: use the main chat from now on.
@@ -267,7 +301,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			log.Printf("❌ outbox: %v", err)
 		}
 		to.ThreadID = ""
-		attempts, err = m.Send(ctx, to, p.Look, p.Lang, p.N)
+		attempts, err = deliver(to)
 		o.count(name, attempts)
 	}
 
@@ -287,15 +321,16 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 				log.Printf("❌ outbox: %v", err)
 			}
 			to.ThreadID = id
-			attempts, err = m.Send(ctx, to, p.Look, p.Lang, p.N)
+			attempts, err = deliver(to)
 			o.count(name, attempts)
 		}
 	}
 
 	switch messenger.Classify(err) {
 	case messenger.ClassOK:
-		if err := o.store.MarkDone(it.ID); err != nil {
-			log.Printf("❌ outbox: %v", err)
+		if err := o.completeMessage(it, to, p, previous, edited, attempts); err != nil {
+			o.retry(name, it, err)
+			return
 		}
 		if d.Inactive {
 			// The chat accepts messages again (e.g. a requeued delivery).

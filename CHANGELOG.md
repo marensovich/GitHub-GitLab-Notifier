@@ -24,6 +24,10 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Added
 
+- Editable notifications (NTF-20): message IDs, actual chat/thread/format and accumulated event state are kept
+  in SQLite. Updates with the same event key edit the existing Telegram, Discord or MAX message; deleted or
+  expired messages are replaced. `outbox.edit_max_age_days` defaults to 7; 0 disables editing. Completed GitHub
+  workflow runs are keyed by repository, run ID and attempt, and GitLab pipelines by repository and pipeline ID.
 - MAX (NTF-50): the bot posts to MAX group chats and runs every command there, personal DMs included. Updates
   come by webhook (`<public_url>/max/updates`, secret-checked) when `server.public_url` is HTTPS on port 443, and by
   long polling otherwise. Messages are HTML with link buttons; `messengers.max.api_url` replaces the API base.

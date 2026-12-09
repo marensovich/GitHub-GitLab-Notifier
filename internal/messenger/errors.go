@@ -10,6 +10,7 @@ import (
 // Adapters wrap their send errors in these so the outbox can decide what to
 // do. Anything else is treated as temporary and retried.
 var (
+	ErrMessageNotFound = errors.New("message not found")
 	// ErrThreadNotFound: the thread was deleted; the chat itself is fine.
 	ErrThreadNotFound = errors.New("thread not found")
 	// ErrChatGone: the bot was removed from the chat or the chat is gone.
@@ -48,6 +49,7 @@ const (
 	ClassNeedsThread
 	ClassTemporary
 	ClassChatMoved
+	ClassMessageNotFound
 )
 
 // ChatMoved: the chat has a new ID (a Telegram group that became a
@@ -105,6 +107,8 @@ func (c Class) String() string {
 		return "needs thread"
 	case ClassChatMoved:
 		return "chat moved"
+	case ClassMessageNotFound:
+		return "message not found"
 	}
 	return "temporary"
 }
@@ -119,6 +123,8 @@ func Classify(err error) Class {
 		return ClassRateLimited
 	case MovedTo(err) != "":
 		return ClassChatMoved
+	case errors.Is(err, ErrMessageNotFound):
+		return ClassMessageNotFound
 	case errors.Is(err, ErrThreadNotFound):
 		return ClassThreadNotFound
 	case errors.Is(err, ErrChatGone):

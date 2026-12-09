@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"GitHub-GitLab-Notifier/internal/i18n"
 
@@ -39,6 +40,20 @@ type Config struct {
 	Admins     []string   `yaml:"admins"`
 	Security   Security   `yaml:"security"`
 	Messengers Messengers `yaml:"messengers"`
+	Outbox     Outbox     `yaml:"outbox"`
+}
+
+// Outbox configures edits of keyed notifications. Zero disables editing.
+type Outbox struct {
+	EditMaxAgeDays *int `yaml:"edit_max_age_days"`
+}
+
+func (c *Config) EditMaxAge() time.Duration {
+	days := 7
+	if c.Outbox.EditMaxAgeDays != nil {
+		days = *c.Outbox.EditMaxAgeDays
+	}
+	return time.Duration(days) * 24 * time.Hour
 }
 
 // Server is the public webhook server.
@@ -177,6 +192,11 @@ func (c *Config) MetricsEnabled() bool { return c.Metrics.Enabled == nil || *c.M
 
 func (c *Config) validate() error {
 	var errs []error
+	if days := c.Outbox.EditMaxAgeDays; days != nil {
+		if *days < 0 || int64(*days) > int64((1<<63-1)/(24*time.Hour)) {
+			errs = append(errs, errors.New("outbox.edit_max_age_days: must be non-negative and fit a duration"))
+		}
+	}
 	if !i18n.Valid(i18n.Lang(c.Defaults.Language)) {
 		errs = append(errs, fmt.Errorf("defaults.language: %q is not supported (supported: %v)", c.Defaults.Language, i18n.Supported))
 	}

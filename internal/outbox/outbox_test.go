@@ -18,6 +18,7 @@ import (
 )
 
 type env struct {
+	path    string
 	store   *storage.Store
 	m       *fake.Messenger
 	metrics *metrics.Metrics
@@ -29,12 +30,13 @@ type env struct {
 
 func newEnv(t *testing.T, caps messenger.Caps) *env {
 	t.Helper()
-	store, err := storage.Open(filepath.Join(t.TempDir(), "outbox.db"))
+	path := filepath.Join(t.TempDir(), "outbox.db")
+	store, err := storage.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	e := &env{store: store, m: fake.New("telegram", caps), metrics: metrics.New("test"),
+	e := &env{path: path, store: store, m: fake.New("telegram", caps), metrics: metrics.New("test"),
 		now: time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)}
 	e.o = New(store, map[string]messenger.Messenger{"telegram": e.m}, e.metrics, func() time.Time { return e.now })
 	e.a, _ = store.EnsureDestination("telegram", "-1", storage.Destination{Language: "en"})

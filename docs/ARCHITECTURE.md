@@ -54,11 +54,24 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 - **Person** and **account** (`people`, `accounts`): a messenger user, their DM destination and the GitHub/GitLab
   accounts they linked.
 - **Delivery** (`deliveries`): the webhook log used for deduplication and the panel; metadata only.
+- **Message** (`messages`): the last remote message ID for `(destination, event key)`, its actual chat, thread,
+  rendering format, creation/update timestamps and accumulated state.
 
 Migrations run on start, in order, each once. Before the first 2.0 migration a 1.x database is copied to
 `<db>.1x-backup`.
 
 ## Sending and errors
+
+Keyed notifications use `Caps.Edit` and the optional `NotificationEditor` interface. A reference is used only
+in the chat/thread where it was sent and while its original send time is within `outbox.edit_max_age_days`
+(default 7; zero disables editing). Missing messages are sent again and their references replaced. The actual
+format returned in `notify.Attempt` is retained, including a Telegram rich-to-classic fallback.
+
+`Notification.State` is a map of named JSON entries: incoming entries replace entries with the same name;
+absent entries survive. Future CI handlers can use job IDs as names. The reference/state and queue completion
+are committed together. Remote requests remain at-least-once: a crash or uncertain network result between
+the messenger call and its SQLite commit may cause a retry. References with no update within the edit window
+are pruned hourly (7 days when editing is disabled).
 
 An adapter's `Send` returns an error that `messenger.Classify` sorts into a class, and the outbox acts on the
 class, not on the messenger:
@@ -67,6 +80,7 @@ class, not on the messenger:
 |:------|:----------------|
 | rate limited | wait as long as the messenger asked, for that chat only |
 | temporary | retry later with a growing delay, up to 10 attempts |
+| message not found (edit) | send a replacement and store its new ID |
 | thread not found | forget the thread and send to the main chat, or create it again where a forum has no main chat |
 | needs thread | create the thread (through `commands.Core.MakeThread`) and send again |
 | chat moved | store the chat's new ID and send there |

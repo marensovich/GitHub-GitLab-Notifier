@@ -3,6 +3,7 @@ package max
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 
@@ -93,8 +94,31 @@ func (m *Max) Send(ctx context.Context, t messenger.Target, _ string, lang i18n.
 	if rows := linkRow(r.Buttons); rows != nil {
 		atts = withKeyboard(rows)
 	}
-	_, err := m.post(ctx, t.ChatID, newMessage{Text: r.Text, Format: FormatHTML, Attachments: atts})
-	return []notify.Attempt{{Format: FormatHTML, Err: err}}, err
+	msg, err := m.post(ctx, t.ChatID, newMessage{Text: r.Text, Format: FormatHTML, Attachments: atts})
+	id := ""
+	if msg != nil {
+		id = msg.Body.Mid
+	}
+	return []notify.Attempt{{Format: FormatHTML, Err: err, MessageID: id}}, err
+}
+
+var _ messenger.NotificationEditor = (*Max)(nil)
+
+func (m *Max) EditNotification(ctx context.Context, _ messenger.Target, ref messenger.MessageRef, lang i18n.Lang, n notify.Notification) ([]notify.Attempt, error) {
+	r := Render(lang, n)
+	atts := []attachment{}
+	if rows := linkRow(r.Buttons); rows != nil {
+		atts = withKeyboard(rows)
+	}
+	err := m.c.do(ctx, http.MethodPut, "/messages", url.Values{"message_id": {ref.ID}},
+		newMessage{Text: r.Text, Format: FormatHTML, Attachments: atts}, nil)
+	var ae *apiError
+	if errors.As(err, &ae) && (ae.Status == http.StatusNotFound || ae.Code == "message.not.found" || (ae.Status == http.StatusOK && ae.Code == "not.found")) {
+		err = fmt.Errorf("%w: %w", messenger.ErrMessageNotFound, err)
+	} else {
+		err = classify(err)
+	}
+	return []notify.Attempt{{Format: FormatHTML, MessageID: ref.ID, Err: err}}, err
 }
 
 // Reply implements messenger.Messenger. MAX has no messages seen by one

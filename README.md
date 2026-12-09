@@ -603,7 +603,10 @@ dropped. The log is pruned after `storage.deliveries_retention_days` (14 by defa
    forum chat gets the message in the topic (Telegram) or post (Discord) of the event category; a deleted one falls
    back to the main chat (Telegram) or is created again (Discord).
 5. Telegram sends the look the chat chose; a rich message Telegram rejects is sent again in the classic look.
-6. A failed send is retried with growing delays, up to 10 attempts. A chat the bot was removed from is marked
+6. Completed CI events carry a stable key: another update for the same GitHub run/attempt or GitLab pipeline
+   edits its previous message. The reference survives restarts; a deleted message or one older than
+   `outbox.edit_max_age_days` (7 by default) is replaced. Set it to 0 to always send a new message.
+7. A failed send is retried with growing delays, up to 10 attempts. A chat the bot was removed from is marked
    inactive and gets nothing until a command is used in it again; a Telegram group that became a supergroup is
    followed to its new ID.
 
@@ -687,6 +690,7 @@ SQLite file (`storage.path`, default `data/notifier.db`), upgraded automatically
 | `threads`, `routes` | Topics/posts of a chat and which event category goes where |
 | `subscriptions` | Which chat gets which repository                               |
 | `outbox`        | The send queue                                                 |
+| `messages`      | Event keys, sent message IDs and accumulated state for edits   |
 | `people`, `accounts` | Linked GitHub/GitLab accounts for personal DMs            |
 | `deliveries`    | Webhook delivery log (metadata only)                           |
 
