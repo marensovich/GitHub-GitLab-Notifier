@@ -66,6 +66,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Fixed
 
+- Telegram initialization accepts the bot information returned by telego 1.14 (`BotFullInfo`), restoring
+  builds after the dependency update.
 - The bot token no longer appears in error texts (logs, `/healthz`, the stored send errors) when a request to
   the Telegram API fails at the network level.
 

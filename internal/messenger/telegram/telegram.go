@@ -30,7 +30,7 @@ type Telegram struct {
 	api *telego.Bot
 	// token is hidden in every error the adapter returns or keeps.
 	token   string
-	self    *telego.User
+	self    *telego.BotFullInfo
 	lang    i18n.Lang
 	version string
 	// rich enables rich messages for notifications.
@@ -79,7 +79,7 @@ func New(cfg config.Telegram, defaultLang i18n.Lang, version string) (*Telegram,
 	return newWithAPI(api, self, defaultLang, version, cfg.Rich()), nil
 }
 
-func newWithAPI(api *telego.Bot, self *telego.User, lang i18n.Lang, version string, rich bool) *Telegram {
+func newWithAPI(api *telego.Bot, self *telego.BotFullInfo, lang i18n.Lang, version string, rich bool) *Telegram {
 	t := &Telegram{api: api, token: api.Token(), self: self, lang: lang, version: version, rich: rich}
 	t.contact(nil)
 	return t

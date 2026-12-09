@@ -60,7 +60,7 @@ func TestRunDoesNotWaitForCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tg := newWithAPI(api, &telego.User{Username: "TestBot"}, i18n.EN, "test", true)
+	tg := newWithAPI(api, &telego.BotFullInfo{Username: "TestBot"}, i18n.EN, "test", true)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

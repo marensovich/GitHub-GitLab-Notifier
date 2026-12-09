@@ -2,15 +2,48 @@ package telegram
 
 import (
 	"context"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"GitHub-GitLab-Notifier/internal/config"
 	"GitHub-GitLab-Notifier/internal/i18n"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/notify"
 
 	"github.com/mymmrac/telego"
 )
+
+func TestNewKeepsBotIdentity(t *testing.T) {
+	fake := &fakeAPI{replies: map[string][]string{
+		"getMe":         {`{"ok":true,"result":{"id":42,"is_bot":true,"first_name":"Notifier","username":"notifier_bot","can_join_groups":true}}`},
+		"getChat":       {`{"ok":true,"result":{"id":-100,"type":"supergroup","is_forum":true}}`},
+		"getChatMember": {`{"ok":true,"result":{"status":"administrator","user":{"id":42,"is_bot":true,"first_name":"Notifier"},"can_manage_topics":true}}`},
+	}}
+	srv := httptest.NewServer(fake)
+	t.Cleanup(srv.Close)
+	b, err := New(config.Telegram{
+		Token: "123456:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", APIURL: srv.URL,
+	}, i18n.EN, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Username() != "notifier_bot" {
+		t.Fatalf("username = %q", b.Username())
+	}
+	if _, ok := b.command(&telego.Message{
+		Chat: telego.Chat{ID: -100}, From: &telego.User{ID: 5}, Text: "/status@notifier_bot",
+	}); !ok {
+		t.Error("command addressed to the bot was ignored")
+	}
+	if ok, err := b.CanManageThreads(context.Background(), "-100"); !ok || err != nil {
+		t.Fatalf("CanManageThreads = %v, %v", ok, err)
+	}
+	call := fake.calls[len(fake.calls)-1]
+	if call.method != "getChatMember" || call.body["user_id"] != float64(42) {
+		t.Errorf("bot membership request = %+v", call)
+	}
+}
 
 func TestSendClassifiesErrors(t *testing.T) {
 	rateLimited := `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 7","parameters":{"retry_after":7}}`
