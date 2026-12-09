@@ -25,11 +25,11 @@ happens in your repo.
 **One GitHub Actions run. One message that stays up to date.**
 
 <p align="center">
-  <img src="images/screenshots/telegram-ci-running.png" alt="Telegram CI notification with one completed job, two running jobs and one queued job" width="245">
-  <img src="images/screenshots/telegram-ci-completed.png" alt="The same Telegram notification after completion, with job durations and a Failed job button" width="245">
+  <img src="images/screenshots/telegram-forum-ci-running.png" alt="Telegram rich CI notification with one completed job, two running jobs and one queued job" width="390">
+  <img src="images/screenshots/telegram-forum-ci-completed.png" alt="The same rich Telegram notification after completion, with job durations and a Failed job button" width="390">
 </p>
 
-Running → final result. Captured in a real Telegram chat using demo webhook events and the current bot code.
+Running → final result. Captured in a real Telegram forum using signed demo webhooks and the published RC binary.
 
 - 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
@@ -78,7 +78,7 @@ Upgrading from 1.x? See [docs/MIGRATION-2.0.md](docs/MIGRATION-2.0.md).
 
 ### Telegram notifications
 
-Commits, changed files and links to the repository, without leaving the chat:
+The classic look in a private chat — commits, changed files and a comparison link:
 
 <p align="center">
   <img src="images/screenshots/telegram-push.png" alt="English push notification in Telegram showing a commit, added and modified files, and a Compare button" width="362">
@@ -86,6 +86,35 @@ Commits, changed files and links to the repository, without leaving the chat:
 
 The live CI example above edits the same message as jobs finish. The notification stays intact after a bot
 restart, and a rerun gets its own message. These are screenshots of the Telegram client, not UI mockups.
+
+The new look in a forum topic — a metadata table and expandable commit/file lists:
+
+<p align="center">
+  <img src="images/screenshots/telegram-forum-push.png" alt="Rich Telegram push notification with a metadata table and expanded commit and changed-file lists" width="473">
+</p>
+
+### Commands and setup
+
+`/configure` creates the six event topics and lets you choose the message look:
+
+<p align="center">
+  <img src="images/screenshots/telegram-configure-look.png" alt="Bot response listing six created forum topics and offering the new or classic message look" width="428">
+</p>
+
+`/help` lists the available commands:
+
+<p align="center">
+  <img src="images/screenshots/telegram-help.png" alt="English bot response listing commands for setup, repositories, language and personal notifications" width="354">
+</p>
+
+<details>
+<summary><code>/connect https://github.com/octo/hello</code> — repository setup instructions</summary>
+
+The URL and secret below are deliberately non-production demo values.
+
+![English repository connection instructions, including both Workflow runs and Workflow jobs](images/screenshots/telegram-connect.png)
+
+</details>
 
 ### Local admin panel
 
@@ -222,6 +251,9 @@ GitHub immediately sends a `ping` event — a "Webhook connected" message appear
 ---
 
 ## 💬 Discord
+
+> **Live validation deferred.** The adapter has automated HTTP integration coverage. Validation in a real
+> Discord server is planned for a later release; this README does not present mockups as Discord screenshots.
 
 The same bot can post to Discord channels and forums, next to Telegram or on its own. Discord reaches the bot
 over HTTPS, so `server.public_url` must be reachable from the internet.

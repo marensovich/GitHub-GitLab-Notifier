@@ -6,6 +6,13 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- README now shows real Telegram command replies, forum setup and the new message look, captured using the
+  published 2.0.0-rc.1 Windows binary. Signed demo webhooks were delivered to the generated Pushes and CI/CD
+  topics; the rich CI notification kept the same message ID through its final update. Live Discord validation
+  is deferred to a later release; MAX still has automated coverage only.
+
 ## [2.0.0-rc.1] — 2026-12-10
 
 First release candidate for 2.0: one core for Telegram, Discord and MAX, durable delivery and live GitHub CI.

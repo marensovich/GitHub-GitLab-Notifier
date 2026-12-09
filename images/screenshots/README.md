@@ -10,6 +10,18 @@ account details, tokens and webhook URLs. Do not redraw notification text or inv
 Recorded CI stages: [queued](telegram-ci-queued.png), [running](telegram-ci-running.png),
 [completed](telegram-ci-completed.png). These are separate captures of the same edited message.
 
+The forum captures use the published `v2.0.0-rc.1` Windows binary with a separate English demo configuration.
+`/configure` created all six topics; `/connect` subscribed the example repository; signed push and CI webhooks
+went through the real HTTP server and outbox into their respective topics. The running and final rich CI
+captures show the same remote message ID. Command crops contain only the bot's response; README captions name
+the corresponding command. The displayed `notifier.example.com` URL and `readme-demo-only` secret are sample values.
+
+Additional setup stages: [topic routing choice](telegram-configure-topics.png) and
+[configuration complete](telegram-configure-complete.png).
+
+Live Discord validation was deferred. No live MAX bot was available. Neither platform is represented by a fake
+messenger screenshot.
+
 ## Reproduce the Telegram demo
 
 Run from the repository root. Supply your own test chat ID and an ignored local `.env` file containing the bot
