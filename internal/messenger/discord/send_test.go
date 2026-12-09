@@ -22,11 +22,14 @@ func TestSendEmbed(t *testing.T) {
 		if err != nil || len(attempts) != 1 || attempts[0].Format != "embed" || attempts[0].Err != nil {
 			t.Fatalf("%+v: %v %+v", to, err, attempts)
 		}
-		last := e.api.all()[len(e.api.all())-1]
+		// Force command registration to be the latest request, as can happen
+		// when Run registers commands in the background during a send.
+		e.d.registerCommands(ctx, e.h)
 		want := "/channels/" + to.ChatID + "/messages"
 		if to.ThreadID != "" {
 			want = "/channels/" + to.ThreadID + "/messages"
 		}
+		last := e.api.one(t, "POST", want)
 		embeds, _ := last.Body["embeds"].([]any)
 		if last.Method != "POST" || last.Path != want || len(embeds) != 1 || embeds[0].(map[string]any)["title"] != "🚀 New push · main" {
 			t.Errorf("%+v: %+v", to, last)
@@ -94,7 +97,7 @@ func TestCreateThread(t *testing.T) {
 	if err != nil || id != "m1" {
 		t.Fatalf("id %q, %v", id, err)
 	}
-	last := e.api.all()[len(e.api.all())-1]
+	last := e.api.one(t, "POST", "/channels/20/threads")
 	msg, _ := last.Body["message"].(map[string]any)
 	if last.Method != "POST" || last.Path != "/channels/20/threads" || last.Body["name"] != "🚀 Push" || msg["content"] == "" || msg["content"] == nil {
 		t.Errorf("request %+v", last)
