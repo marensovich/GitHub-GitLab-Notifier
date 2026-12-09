@@ -6,7 +6,30 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Foundation of 2.0: one core for several messengers, with Telegram, Discord and MAX.
+## [2.0.0-rc.1] — 2026-12-10
+
+First release candidate for 2.0: one core for Telegram, Discord and MAX, durable delivery and live GitHub CI.
+
+### Trying the release candidate
+
+- Docker image: `ghcr.io/marensovich/github-gitlab-notifier:2.0.0-rc.1`.
+- For an existing systemd installation, use the installer attached to this release and select the RC explicitly:
+
+  ```bash
+  curl -fsSL https://github.com/marensovich/GitHub-GitLab-Notifier/releases/download/v2.0.0-rc.1/install.sh -o install-2.0.0-rc.1.sh
+  sudo bash install-2.0.0-rc.1.sh update --version v2.0.0-rc.1
+  ```
+
+- Read the [migration and rollback guide](https://github.com/marensovich/GitHub-GitLab-Notifier/blob/v2.0.0-rc.1/docs/MIGRATION-2.0.md)
+  before upgrading from 1.x. Configuration and database formats change; keep the pre-upgrade backup.
+- Upgrade and rollback from 1.1.1 were checked in Docker with a local Telegram API. Messenger delivery and
+  live GitHub CI have automated HTTP integration coverage. English push notifications and in-place CI updates
+  were also checked in a real Telegram chat with demo events. Live Discord and MAX checks are still pending;
+  no verified MAX partner account was available for a test bot.
+
+### Scope
+
+- GitLab currently reports completed pipelines. Live GitLab jobs and mutable PR/MR cards are planned for 2.1.
 
 ### Breaking changes
 
@@ -24,6 +47,11 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Added
 
+- Updated English screenshots from the Telegram client and production admin panel, with a reproducible demo
+  helper and explicit notes about sample panel data and the limits of live messenger validation.
+- Live GitHub Actions CI (NTF-21): workflow and job events update one message per run attempt, including
+  per-job results, durations and a link to a failed job. State survives failed sends and restarts; delayed events
+  cannot regress completed runs or jobs. Enable both **Workflow runs** and **Workflow jobs** in the webhook.
 - Plain-text notification rendering (NTF-12) and expandable previews of messages the send queue gave up on
   in the web panel; previews escape HTML, mask configured and repository secrets, and limit their length.
 - Pending edit coalescing (NTF-23): keyed snapshots share one queue entry and accumulate state, with a default
@@ -174,8 +202,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Fixed
 
-- Push notifications for created and deleted branches read "Branch deleted to branch …" / "Удалена ветка в ветку …";
-  they now say "Deleted branch …" / "Удалена ветка …".
+- Push notifications for created and deleted branches repeated the branch label in English and Russian;
+  they now show the action followed by the branch name.
 - Pull requests from forks showed the source branch without its owner (often `main` → `main`); they now show
   `owner:branch`.
 - A slow `setMyCommands` at start-up (Telegram answering `504` after minutes) kept the webhook port closed until it
@@ -263,7 +291,8 @@ FreeBSD (amd64, arm64).
 - Wrong IP from VPN in `/connect` output
 - HTML parsing error in `/help` (unsupported `<url>` tag)
 
-[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0-rc.1...HEAD
+[2.0.0-rc.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0-rc.1
 [1.1.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.0.0...v1.0.1

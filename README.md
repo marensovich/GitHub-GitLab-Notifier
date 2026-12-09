@@ -16,8 +16,18 @@ event gets its own topic.
 **Why?** Because sometimes you don't want to check email or open an app — you just want a message when something
 happens in your repo.
 
+**One GitHub Actions run. One message that stays up to date.**
+
+<p align="center">
+  <img src="images/screenshots/telegram-ci-running.png" alt="Telegram CI notification with one completed job, two running jobs and one queued job" width="245">
+  <img src="images/screenshots/telegram-ci-completed.png" alt="The same Telegram notification after completion, with job durations and a Failed job button" width="245">
+</p>
+
+Running → final result. Captured in a real Telegram chat using demo webhook events and the current bot code.
+
 - 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
+- ♻️ **Live GitHub CI**: job progress, final results and durations update one message per run attempt
 - 💬 **Three messengers, one bot**: Telegram, Discord and MAX, alone or together; a repository can post to
   several chats
 - 🗂 **Forum topics**: Stars, Pushes, Pull Requests, Issues, Releases and CI/CD are created automatically
@@ -60,13 +70,32 @@ Upgrading from 1.x? See [docs/MIGRATION-2.0.md](docs/MIGRATION-2.0.md).
 
 ## 📸 Screenshots
 
-| New commits                   | New star                        |
-|:------------------------------|:--------------------------------|
-| ![New commit](images/img.png) | ![New star](images/img_1.png)   |
+### Telegram notifications
 
-| Automatic forum setup             | Connecting a repository             |
-|:----------------------------------|:------------------------------------|
-| ![Forum setup](images/img_2.png)  | ![Connect repo](images/img_3.png)   |
+Commits, changed files and links to the repository, without leaving the chat:
+
+<p align="center">
+  <img src="images/screenshots/telegram-push.png" alt="English push notification in Telegram showing a commit, added and modified files, and a Compare button" width="362">
+</p>
+
+The live CI example above edits the same message as jobs finish. The notification stays intact after a bot
+restart, and a rerun gets its own message. These are screenshots of the Telegram client, not UI mockups.
+
+### Local admin panel
+
+Inspect the send queue, failed deliveries and connected chats. These panel screenshots use a separate database
+with sample records; sample MAX entries do not imply a live MAX test.
+
+![Local panel overview with queue counts and a failed-delivery preview](images/screenshots/panel-overview.jpg)
+
+<details>
+<summary>Repositories connected across messengers</summary>
+
+![GitHub and GitLab repositories subscribed by Telegram, Discord and MAX destinations](images/screenshots/panel-repositories.jpg)
+
+</details>
+
+See [screenshot sources and reproduction steps](images/screenshots/README.md).
 
 ---
 
@@ -221,8 +250,13 @@ goes to the channel.
 
 ## 🟣 MAX
 
-The bot can post to MAX group chats too. MAX bots are made on [MAX for partners](https://business.max.ru), and
-only a **verified legal entity or individual entrepreneur** can create one there; a private person cannot.
+> **Live validation pending.** The MAX adapter has automated HTTP integration coverage, but has not been
+> tested with a live MAX bot for this release. A verified partner account for a test bot was not available.
+> The screenshots in this README do not demonstrate live MAX delivery.
+
+The bot can post to MAX group chats too. MAX bots are made on [MAX for partners](https://business.max.ru).
+Creating one requires a **verified partner profile** for a Russian-resident organization, individual
+entrepreneur or self-employed person. See the [official bot creation requirements](https://dev.max.ru/docs/chatbots/bots-create/create/).
 
 1. Create the bot on business.max.ru and copy its token (**Chat bots** → the bot → **Settings**).
 2. Fill in `config.yaml` and restart the bot:
