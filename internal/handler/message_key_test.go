@@ -30,6 +30,9 @@ func TestWorkflowMessageKeySeparatesAttemptsAndHosts(t *testing.T) {
 		if !n.Final {
 			t.Error("completed workflow is not marked final")
 		}
+		if attempt, ok := run["run_attempt"].(int); n.Key != "" && ok && attempt == 2 && !strings.HasSuffix(n.Item.URL, "/attempts/2") {
+			t.Errorf("rerun link=%q", n.Item.URL)
+		}
 		return n.Key
 	}
 	first := renderKey()

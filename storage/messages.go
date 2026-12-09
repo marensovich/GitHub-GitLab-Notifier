@@ -58,6 +58,12 @@ func (s *Store) MarkDoneWithMessage(id int64, m *Message) error {
 
 // PruneMessages removes references whose event has not changed since before.
 func (s *Store) PruneMessages(before time.Time) (int64, error) {
+	// Pending/in-flight snapshots keep their canonical state until delivered.
+	if _, err := s.db.Exec(`DELETE FROM notification_states WHERE updated_at < ? AND NOT EXISTS
+		(SELECT 1 FROM outbox o WHERE o.destination_id=notification_states.destination_id
+		AND o.state IN ('pending','sending'))`, before.UnixMilli()); err != nil {
+		return 0, err
+	}
 	res, err := s.db.Exec("DELETE FROM messages WHERE updated_at < ?", before.UnixMilli())
 	if err != nil {
 		return 0, err

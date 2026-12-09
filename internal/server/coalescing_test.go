@@ -38,6 +38,7 @@ func TestSharedWebhookRedeliveryRetriesLatestSnapshot(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		if i == 2 {
 			run["conclusion"] = "failure"
+			run["updated_at"] = "2026-10-30T10:03:00Z"
 		}
 		body, err := json.Marshal(payload)
 		must(t, err)

@@ -1,0 +1,43 @@
+topic: ci
+
+--- en rich ---
+<h4>⚙️ CI running</h4>
+<p><b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">CI</a></b></p>
+<table compact>
+<tr><td>Repository</td><td><a href="https://github.com/octo/hello">octo/hello</a></td></tr>
+<tr><td>Branch</td><td><code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a></td></tr>
+</table>
+<details><summary>Jobs (1)</summary><ul><li><a href="https://github.com/octo/hello/actions/runs/42/job/71">test &lt;linux&gt;</a> — ❌ CI failed · 1m 55s</li></ul></details>
+<p><tg-button type="url" style="primary" url="https://github.com/octo/hello/actions/runs/42/attempts/1">Open run</tg-button> <tg-button type="url" style="danger" url="https://github.com/octo/hello/actions/runs/42/job/71">Failed job</tg-button></p>
+
+--- en classic ---
+⚙️ CI running
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">CI</a></b>
+Branch: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+
+<b>Jobs:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/71">test &lt;linux&gt;</a> — ❌ CI failed · 1m 55s
+buttons: [Open run](https://github.com/octo/hello/actions/runs/42/attempts/1) primary | [Failed job](https://github.com/octo/hello/actions/runs/42/job/71) danger
+
+--- ru rich ---
+<h4>⚙️ CI выполняется</h4>
+<p><b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">CI</a></b></p>
+<table compact>
+<tr><td>Репозиторий</td><td><a href="https://github.com/octo/hello">octo/hello</a></td></tr>
+<tr><td>Ветка</td><td><code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a></td></tr>
+</table>
+<details><summary>Задачи (1)</summary><ul><li><a href="https://github.com/octo/hello/actions/runs/42/job/71">test &lt;linux&gt;</a> — ❌ CI упал · 1m 55s</li></ul></details>
+<p><tg-button type="url" style="primary" url="https://github.com/octo/hello/actions/runs/42/attempts/1">Открыть запуск</tg-button> <tg-button type="url" style="danger" url="https://github.com/octo/hello/actions/runs/42/job/71">Упавшая задача</tg-button></p>
+
+--- ru classic ---
+⚙️ CI выполняется
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">CI</a></b>
+Ветка: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+
+<b>Задачи:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/71">test &lt;linux&gt;</a> — ❌ CI упал · 1m 55s
+buttons: [Открыть запуск](https://github.com/octo/hello/actions/runs/42/attempts/1) primary | [Упавшая задача](https://github.com/octo/hello/actions/runs/42/job/71) danger

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/storage"
 )
@@ -21,14 +22,22 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 	for i := range prepared {
 		it := &prepared[i]
 		it.Update = nil
-		if o.editMaxAge <= 0 {
-			continue
-		}
+		it.Aggregate = nil
 		var p Payload
 		if err := json.Unmarshal(it.Payload, &p); err != nil {
 			return 0, err
 		}
 		if p.N.Key == "" {
+			continue
+		}
+		scope, err := json.Marshal(p.Member)
+		if err != nil {
+			return 0, err
+		}
+		if liveci.Has(p.N) {
+			it.Aggregate = &storage.PendingUpdate{Key: p.N.Key, Scope: string(scope)}
+		}
+		if o.editMaxAge <= 0 {
 			continue
 		}
 		dest, err := o.store.DestinationByID(it.DestinationID)
@@ -45,10 +54,6 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 		if _, ok := m.(messenger.NotificationEditor); !ok {
 			continue
 		}
-		scope, err := json.Marshal(p.Member)
-		if err != nil {
-			return 0, err
-		}
 		it.Update = &storage.PendingUpdate{Key: p.N.Key, Scope: string(scope), Final: p.N.Final}
 	}
 	return o.store.EnqueueDeliveryWithEdits(d, prepared, o.editSchedule())
@@ -58,6 +63,11 @@ func (o *Outbox) editSchedule() storage.EditSchedule {
 	return storage.EditSchedule{
 		Now:      o.clock,
 		Debounce: o.editDebounce, MaxDelay: o.editMaxDelay, MaxAge: o.editMaxAge, Merge: mergePayloads,
+		IsFinal: func(payload []byte) (bool, error) {
+			var p Payload
+			err := json.Unmarshal(payload, &p)
+			return p.N.Final, err
+		},
 	}
 }
 
@@ -68,6 +78,14 @@ func mergePayloads(previous, current []byte) ([]byte, error) {
 	}
 	if err := json.Unmarshal(current, &latest); err != nil {
 		return nil, err
+	}
+	if liveci.Has(old.N) && liveci.Has(latest.N) {
+		n, err := liveci.MergeNotification(old.N, latest.N, latest.Lang)
+		if err != nil {
+			return nil, err
+		}
+		latest.N = n
+		return json.Marshal(latest)
 	}
 	if old.N.State != nil {
 		for key, value := range latest.N.State {

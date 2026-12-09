@@ -30,6 +30,8 @@ type OutboxItem struct {
 	LastError, State              string
 	// Update is supplied only for keyed notifications an adapter can edit.
 	Update *PendingUpdate
+	// Aggregate requests durable domain reduction independently of editing.
+	Aggregate *PendingUpdate
 }
 
 const outboxColumns = "id, COALESCE(delivery_id, 0), destination_id, thread_id, event_type, payload, attempts, next_attempt_at, last_error, state"
@@ -77,6 +79,10 @@ func (s *Store) EnqueueDeliveryWithEdits(d Delivery, items []OutboxItem, schedul
 		return 0, err
 	}
 	for _, it := range items {
+		it, err = aggregateItem(tx, it, now, schedule)
+		if err != nil {
+			return 0, err
+		}
 		id, err := enqueueItem(tx, rowID, now, it, schedule)
 		if err != nil {
 			return 0, err
