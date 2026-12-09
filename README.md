@@ -9,6 +9,12 @@
 ![MAX](https://img.shields.io/badge/MAX-7B3FE4)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+> **2.0 release candidate:** this README describes the upcoming 2.0 version. Use the
+> [v2.0.0-rc.1 release](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.0.0-rc.1)
+> or Docker image `ghcr.io/marensovich/github-gitlab-notifier:2.0.0-rc.1` to try it. For systemd, use the
+> installer attached to that release with `update --version v2.0.0-rc.1`. When building from source, check out
+> `v2.0.0-rc.1` after cloning. Unversioned installation commands and `:latest` follow stable releases.
+
 A lightweight, self-hosted bot that delivers real-time notifications from your **GitHub** and **GitLab**
 repositories to **Telegram**, **Discord** and **MAX** chats — in a Telegram forum or a Discord forum every kind of
 event gets its own topic.
