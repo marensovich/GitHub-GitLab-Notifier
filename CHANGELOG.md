@@ -54,6 +54,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Changed
 
+- Integration coverage now sends one signed webhook through the real Telegram, Discord and MAX HTTP adapters,
+  checking per-chat languages, topic routing, successful queue completion and duplicate suppression.
 - Repositories, chats (destinations) and subscriptions are stored per messenger; a repository can be connected to
   several chats.
 - Chat commands are handled by the core, the same way for every messenger.
