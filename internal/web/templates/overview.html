@@ -27,10 +27,10 @@
 <h2>Messages given up on</h2>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Chat</th><th>Event</th><th>Attempts</th><th>Last error</th></tr></thead>
+  <thead><tr><th>Chat</th><th>Event</th><th>Attempts</th><th>Message</th><th>Last error</th></tr></thead>
   <tbody>
   {{range .DeadItems}}
-    <tr><td class="mono">{{.Chat}}</td><td>{{.Event}}</td><td>{{.Attempts}}</td><td class="mono">{{.Error}}</td></tr>
+    <tr><td class="mono">{{.Chat}}</td><td>{{.Event}}</td><td>{{.Attempts}}</td><td><details><summary>Preview</summary><pre class="message-preview">{{.Preview}}</pre></details></td><td class="mono">{{.Error}}</td></tr>
   {{end}}
   </tbody>
 </table>

@@ -1,13 +1,17 @@
 package web
 
 import (
+	"GitHub-GitLab-Notifier/internal/notify"
+	"GitHub-GitLab-Notifier/internal/outbox"
 	"GitHub-GitLab-Notifier/storage"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 type fakeSource struct {
@@ -351,6 +355,51 @@ func TestOverviewShowsOutbox(t *testing.T) {
 	body = get(t, newServer(t, Config{}, quiet).Handler(), http.MethodGet, "/", "localhost").Body.String()
 	if strings.Contains(body, "Messages given up on") {
 		t.Error("overview lists dead messages although there are none")
+	}
+}
+
+func TestOverviewPreviewsDeadMessageSafely(t *testing.T) {
+	src := newSource()
+	const token = "configured-bot-token"
+	payload, err := json.Marshal(outbox.Payload{N: notify.Notification{
+		Heading: "<script>alert(1)</script>",
+		Repo:    notify.Link{Text: "acme/api", URL: "https://github.com/acme/api"},
+		Quote:   "failed message " + secret + " " + token,
+	}, Member: &outbox.MemberCheck{RepoID: 10, UserID: "internal-member-id"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src.dead = []storage.OutboxItem{{DestinationID: 1, Payload: payload}}
+	body := get(t, newServer(t, Config{Secrets: []string{token}}, src).Handler(), http.MethodGet, "/", "localhost").Body.String()
+	for _, want := range []string{"<summary>Preview</summary>", "&lt;script&gt;alert(1)&lt;/script&gt;", "acme/api (https://github.com/acme/api)", "failed message *** ***"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("preview missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"<script>", secret, token, "internal-member-id"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("preview exposed %q", unwanted)
+		}
+	}
+}
+
+func TestMessagePreviewInvalidPayloadAndLength(t *testing.T) {
+	s := newServer(t, Config{}, newSource())
+	for _, raw := range []string{"broken JSON with a secret", "null", "{}"} {
+		if got := s.messagePreview([]byte(raw), nil); got != "Message preview unavailable" {
+			t.Errorf("invalid payload preview = %q", got)
+		}
+	}
+	payload, _ := json.Marshal(outbox.Payload{N: notify.Notification{Heading: strings.Repeat("я", 5000)}})
+	got := s.messagePreview(payload, nil)
+	if !utf8.ValidString(got) || utf8.RuneCountInString(got) != 4000 || !strings.HasSuffix(got, "…") {
+		t.Error("long preview is not shortened at a Unicode boundary")
+	}
+	// Mask before shortening, including when a secret crosses the limit.
+	payload, _ = json.Marshal(outbox.Payload{N: notify.Notification{Heading: strings.Repeat("я", 3990) + secret}})
+	got = s.messagePreview(payload, newSource().repos)
+	if got != strings.Repeat("я", 3990)+"***" {
+		t.Error("shortening revealed a fragment of a repository secret")
 	}
 }
 

@@ -24,6 +24,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Added
 
+- Plain-text notification rendering (NTF-12) and expandable previews of messages the send queue gave up on
+  in the web panel; previews escape HTML, mask configured and repository secrets, and limit their length.
 - Pending edit coalescing (NTF-23): keyed snapshots share one queue entry and accumulate state, with a default
   2s quiet window and 10s maximum delay. Final CI snapshots bypass the window. In-flight requests stay immutable;
   updates received during a failed request merge into its retry without bypassing retry-after. Every webhook

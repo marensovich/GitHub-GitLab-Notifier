@@ -12,9 +12,12 @@
 package web
 
 import (
+	"GitHub-GitLab-Notifier/internal/notify"
+	"GitHub-GitLab-Notifier/internal/outbox"
 	"GitHub-GitLab-Notifier/storage"
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -206,6 +209,7 @@ type deadRow struct {
 	Event    string
 	Attempts int
 	Error    string
+	Preview  string
 }
 
 type topicRow struct {
@@ -278,7 +282,8 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		if chat == "" {
 			chat = "deleted chat"
 		}
-		deadRows = append(deadRows, deadRow{Chat: chat, Event: it.EventType, Attempts: it.Attempts, Error: s.mask(it.LastError)})
+		deadRows = append(deadRows, deadRow{Chat: chat, Event: it.EventType, Attempts: it.Attempts,
+			Error: s.mask(it.LastError), Preview: s.messagePreview(it.Payload, snap.repos)})
 	}
 	unconnected, err := s.src.UnconnectedRepos(time.Now().Add(-unconnectedWindow))
 	errs = append(errs, err)
@@ -301,6 +306,30 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		"Attention":   unprotected > 0 || orphans > 0 || len(unconnected) > 0 || dead > 0,
 		"Err":         s.maskErr(errors.Join(errs...)),
 	})
+}
+
+// messagePreview never exposes raw queue JSON, and masks configured and
+// repository secrets before shortening the text so a cut cannot reveal a
+// fragment of a secret.
+func (s *Server) messagePreview(raw []byte, repos []storage.Repo) string {
+	var payload outbox.Payload
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return "Message preview unavailable"
+	}
+	text := s.mask(notify.PlainText(payload.Lang, payload.N))
+	for _, repo := range repos {
+		if repo.Secret != "" {
+			text = strings.ReplaceAll(text, repo.Secret, "***")
+		}
+	}
+	if text == "" {
+		return "Message preview unavailable"
+	}
+	const maxPreview = 4000
+	if runes := []rune(text); len(runes) > maxPreview {
+		text = string(runes[:maxPreview-1]) + "…"
+	}
+	return text
 }
 
 func (s *Server) handleRepos(w http.ResponseWriter, r *http.Request) {

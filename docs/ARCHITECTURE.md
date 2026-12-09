@@ -29,7 +29,7 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 | `internal/config` | `config.yaml` with `${VAR}` expansion and validation; `migrate-config` from a 1.x `.env` |
 | `internal/server` | `/webhook`: finds the repository, checks the signature, deduplicates deliveries, queues one item per subscribed chat and per concerned person; `/health`; mounts the Discord and MAX endpoints |
 | `internal/dispatcher`, `internal/handler`, `internal/platform` | Event name → handler → `notify.Notification` in a given language; event types and their categories |
-| `internal/notify` | The notification: heading, item, repository, fields, quote, sections, notes, buttons, actor, time. It says *what* to show, never *how* |
+| `internal/notify` | The notification: heading, item, repository, fields, quote, sections, notes, buttons, actor, time. It says *what* to show. `PlainText` renders it without messenger markup for panel previews or diagnostic tools |
 | `internal/outbox` | Sends queued items: one worker per messenger, in order per chat, per-chat and global rate limits, retries, inactive chats, threads created on demand |
 | `internal/messenger` | The adapter interface (`Messenger`, `Caps`, `Command`, `Press`, `Reply`) and the error classes every adapter maps its errors to |
 | `internal/messenger/{telegram,discord,max}` | Rendering, sending, receiving updates, permissions and health for one messenger |
