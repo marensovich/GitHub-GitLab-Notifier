@@ -72,7 +72,7 @@ func newSendBot(t *testing.T, rich bool, replies map[string][]string) (*Telegram
 	if err != nil {
 		t.Fatal(err)
 	}
-	return newWithAPI(api, &telego.User{ID: 42, IsBot: true, Username: "notifier_bot"}, i18n.EN, "test", rich), fake
+	return newWithAPI(api, &telego.BotFullInfo{ID: 42, IsBot: true, Username: "notifier_bot"}, i18n.EN, "test", rich), fake
 }
 
 func apiError(code int, description string) string {
@@ -284,7 +284,7 @@ func TestErrorsHideToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := newWithAPI(api, &telego.User{ID: 42, IsBot: true}, i18n.EN, "test", false)
+	b := newWithAPI(api, &telego.BotFullInfo{ID: 42, IsBot: true}, i18n.EN, "test", false)
 	_, err = b.Send(context.Background(), messenger.Target{ChatID: "-100"}, notify.FormatClassic, i18n.EN, sample())
 	if err == nil || strings.Contains(err.Error(), token) || strings.Contains(err.Error(), "AAAAAAAAAA") {
 		t.Errorf("send error = %v", err)
