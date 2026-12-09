@@ -2,9 +2,11 @@ package handler
 
 import (
 	"GitHub-GitLab-Notifier/internal/i18n"
+	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/internal/platform"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -176,7 +178,7 @@ type GitHubWorkflowRunDto struct {
 	Repository GitHubRepository `json:"repository"`
 }
 
-// GitHubWorkflowRunHandler reports finished GitHub Actions workflow runs.
+// GitHubWorkflowRunHandler reports the lifecycle of GitHub Actions runs.
 type GitHubWorkflowRunHandler struct{}
 
 func (h *GitHubWorkflowRunHandler) GetEventType() platform.EventType {
@@ -188,11 +190,39 @@ func (h *GitHubWorkflowRunHandler) Handle(lang i18n.Lang, payload []byte) (notif
 	if err := decode(lang, "workflow_run", payload, &dto); err != nil {
 		return notify.Notification{}, err
 	}
+	run := dto.WorkflowRun
+	if run.ID > 0 {
+		switch dto.Action {
+		case "requested", "in_progress", "completed":
+		default:
+			return notify.Notification{}, ErrSkip
+		}
+		attempt := run.RunAttempt
+		if attempt <= 0 {
+			attempt = 1
+		}
+		key := eventMessageKey("github", dto.Repository.HTMLURL, "run", run.ID)
+		if key == "" {
+			return notify.Notification{}, ErrSkip
+		}
+		url := run.HTMLURL
+		if url != "" {
+			url = fmt.Sprintf("%s/attempts/%d", strings.TrimRight(url, "/"), attempt)
+		}
+		state := liveci.State{Run: liveci.Run{
+			Repo: dto.Repository.FullName, RepoURL: dto.Repository.HTMLURL,
+			Name: run.Name, Number: run.RunNumber, URL: url,
+			Branch: run.HeadBranch, SHA: run.HeadSHA, Commit: run.HeadCommit.Message,
+			Actor: run.Actor.Login, ActorURL: run.Actor.HTMLURL,
+			Status: dto.Action, Conclusion: run.Conclusion, Started: run.RunStartedAt, Updated: run.UpdatedAt,
+		}}
+		return liveci.Render(lang, fmt.Sprintf("%s:%d", key, attempt), state), nil
+	}
+	// Legacy payloads without a stable ID can only produce a completed message.
 	if dto.Action != "completed" {
 		return notify.Notification{}, ErrSkip
 	}
 
-	run := dto.WorkflowRun
 	headingKey, style, ok := ciResult(run.Conclusion)
 	if !ok {
 		return notify.Notification{}, ErrSkip
@@ -220,13 +250,6 @@ func (h *GitHubWorkflowRunHandler) Handle(lang i18n.Lang, payload []byte) (notif
 		Duration:  run.UpdatedAt.Sub(run.RunStartedAt),
 		Time:      run.UpdatedAt,
 	})
-	if key := eventMessageKey("github", dto.Repository.HTMLURL, "run", run.ID); key != "" {
-		attempt := run.RunAttempt
-		if attempt <= 0 {
-			attempt = 1
-		}
-		n.Key = fmt.Sprintf("%s:%d", key, attempt)
-	}
 	n.Final = true
 	return n, nil
 }

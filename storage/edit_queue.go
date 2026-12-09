@@ -19,6 +19,7 @@ type EditSchedule struct {
 	Now                        func() time.Time
 	Debounce, MaxDelay, MaxAge time.Duration
 	Merge                      func(previous, current []byte) ([]byte, error)
+	IsFinal                    func(payload []byte) (bool, error)
 }
 
 func enqueueItem(tx *sql.Tx, deliveryID int64, now time.Time, it OutboxItem, schedule EditSchedule) (int64, error) {

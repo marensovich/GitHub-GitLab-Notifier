@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/storage"
@@ -27,6 +28,11 @@ func (o *Outbox) previousMessage(destID int64, p *Payload) (*storage.Message, er
 	m, err := o.store.MessageFor(destID, p.N.Key)
 	if err != nil || m == nil {
 		return m, err
+	}
+	// CI snapshots have already been reduced atomically at enqueue time. A
+	// remote reference may hold an older snapshot or a different private scope.
+	if liveci.Has(p.N) {
+		return m, nil
 	}
 	var state map[string]json.RawMessage
 	if err := json.Unmarshal(m.State, &state); err != nil {

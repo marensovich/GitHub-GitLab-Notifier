@@ -16,7 +16,7 @@ event gets its own topic.
 **Why?** Because sometimes you don't want to check email or open an app — you just want a message when something
 happens in your repo.
 
-- 🔔 **19 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
+- 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
 - 💬 **Three messengers, one bot**: Telegram, Discord and MAX, alone or together; a repository can post to
   several chats
@@ -82,10 +82,18 @@ Upgrading from 1.x? See [docs/MIGRATION-2.0.md](docs/MIGRATION-2.0.md).
 | `issues`              | opened, closed (incl. "not planned"), reopened                       | 🐛 Issues        |
 | `issue_comment`       | new comment on an issue or pull request                              | 🐛 Issues        |
 | `release`             | published release / pre-release                                      | 📦 Releases      |
-| `workflow_run`        | completed GitHub Actions run: success, failure, cancelled            | ⚙️ CI/CD         |
+| `workflow_run`        | GitHub Actions run: requested, in progress, completed                | ⚙️ CI/CD         |
+| `workflow_job`        | jobs: queued, in progress, completed; updates the run message         | ⚙️ CI/CD         |
 | `star`                | starred, unstarred                                                   | ⭐ Stars          |
 | `fork`                | repository forked                                                    | ⭐ Stars          |
 | `ping`                | webhook created (setup confirmation)                                 | General          |
+
+For live GitHub CI, enable both **Workflow runs** and **Workflow jobs** in the webhook.
+Each run attempt updates one message with job statuses, durations and a link to a failed job.
+Job state is saved with the webhook before sending, so failed sends and restarts do not lose it;
+late events cannot move a completed run or job back to queued/running. A rerun creates a new
+message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
+Subscription branch filters and automatic webhook registration are tracked separately (NTF-33/NTF-71).
 
 ### GitLab (`X-Gitlab-Event`)
 
