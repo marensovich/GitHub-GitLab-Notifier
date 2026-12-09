@@ -66,6 +66,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Fixed
 
+- Discord tests select the request being checked instead of whichever request arrived last, so background
+  command registration no longer causes intermittent send, thread and interaction test failures.
 - The bot token no longer appears in error texts (logs, `/healthz`, the stored send errors) when a request to
   the Telegram API fails at the network level.
 
