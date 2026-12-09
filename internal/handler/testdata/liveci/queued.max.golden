@@ -1,0 +1,31 @@
+--- en ---
+⏳ CI queued
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b>
+Branch: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+Commit: fix: handle &lt;empty&gt; payload
+👤 <a href="https://github.com/octocat">@octocat</a>
+
+<b>Jobs:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ⏳ CI queued
+  <a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏳ CI queued
+  <a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ⏳ CI queued
+  <a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ⏳ CI queued
+[Open run](https://github.com/octo/hello/actions/runs/42/attempts/1)
+
+--- ru ---
+⏳ CI в очереди
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b>
+Ветка: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+Коммит: fix: handle &lt;empty&gt; payload
+👤 <a href="https://github.com/octocat">@octocat</a>
+
+<b>Задачи:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ⏳ CI в очереди
+  <a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏳ CI в очереди
+  <a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ⏳ CI в очереди
+  <a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ⏳ CI в очереди
+[Открыть запуск](https://github.com/octo/hello/actions/runs/42/attempts/1)

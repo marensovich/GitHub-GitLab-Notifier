@@ -80,6 +80,21 @@ func (f *fakeAPI) count(method, path string) int {
 	return n
 }
 
+// one selects the request under test even while Run registers commands.
+func (f *fakeAPI) one(t *testing.T, method, path string) apiCall {
+	t.Helper()
+	var calls []apiCall
+	for _, c := range f.all() {
+		if c.Method == method && c.Path == path {
+			calls = append(calls, c)
+		}
+	}
+	if len(calls) != 1 {
+		t.Fatalf("%s %s: got %d calls, want 1", method, path, len(calls))
+	}
+	return calls[0]
+}
+
 // recorder is a messenger.Handler that passes what it gets to channels.
 type recorder struct {
 	commands chan messenger.Command
@@ -274,8 +289,8 @@ func TestReplyEditAnswer(t *testing.T) {
 	if _, err := e.d.Reply(ctx, c, messenger.Reply{Text: "second"}); err != nil {
 		t.Fatal(err)
 	}
-	calls := e.api.all()
-	first, second := calls[len(calls)-2], calls[len(calls)-1]
+	first := e.api.one(t, "PATCH", "/webhooks/app1/tok1/messages/@original")
+	second := e.api.one(t, "POST", "/webhooks/app1/tok1")
 	if first.Method != "PATCH" || first.Path != "/webhooks/app1/tok1/messages/@original" || first.Body["content"] != "**Hi**" {
 		t.Errorf("first reply %+v", first)
 	}
@@ -296,21 +311,21 @@ func TestReplyEditAnswer(t *testing.T) {
 	if err := e.d.Edit(ctx, p, messenger.Reply{Text: "done"}); err != nil {
 		t.Fatal(err)
 	}
-	last := e.api.all()[len(e.api.all())-1]
+	last := e.api.one(t, "PATCH", "/webhooks/app1/tokp/messages/@original")
 	if last.Method != "PATCH" || last.Path != "/webhooks/app1/tokp/messages/@original" || last.Body["content"] != "done" {
 		t.Errorf("edit %+v", last)
 	}
 	if comps, ok := last.Body["components"].([]any); !ok || len(comps) != 0 {
 		t.Errorf("edit components %v", last.Body["components"])
 	}
-	before := len(e.api.all())
-	if err := e.d.Answer(ctx, p, "", false); err != nil || len(e.api.all()) != before {
+	before := e.api.count("POST", "/webhooks/app1/tokp")
+	if err := e.d.Answer(ctx, p, "", false); err != nil || e.api.count("POST", "/webhooks/app1/tokp") != before {
 		t.Errorf("empty answer sent a request: %v", err)
 	}
 	if err := e.d.Answer(ctx, p, "nope", true); err != nil {
 		t.Fatal(err)
 	}
-	last = e.api.all()[len(e.api.all())-1]
+	last = e.api.one(t, "POST", "/webhooks/app1/tokp")
 	if last.Method != "POST" || last.Path != "/webhooks/app1/tokp" || last.Body["flags"] != float64(64) || last.Body["content"] != "nope" {
 		t.Errorf("answer %+v", last)
 	}

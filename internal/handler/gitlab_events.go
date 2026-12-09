@@ -349,7 +349,10 @@ func (h *GitLabPipelineHandler) Handle(lang i18n.Lang, payload []byte) (notify.N
 	if p.Duration != nil {
 		v.Duration = time.Duration(*p.Duration) * time.Second
 	}
-	return ciNotification(lang, v), nil
+	n := ciNotification(lang, v)
+	n.Key = eventMessageKey("gitlab", dto.Project.WebURL, "pipeline", int64(p.ID))
+	n.Final = true
+	return n, nil
 }
 
 // ─── Release Hook ───

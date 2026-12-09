@@ -1,0 +1,57 @@
+package storage
+
+import "testing"
+
+func TestV8UpgradeKeepsMessageQueueAndCreatesAggregateStore(t *testing.T) {
+	path := openAtVersion(t, 8)
+	db := rawDB(t, path)
+	_, err := db.Exec(`INSERT INTO destinations(id,messenger,chat_id) VALUES(1,'telegram','-1');
+		INSERT INTO deliveries(id,delivery_id,platform,received_at,status,http_status) VALUES(1,'v8','GitHub',0,'queued',202);
+		INSERT INTO outbox(delivery_id,destination_id,payload,next_attempt_at,created_at) VALUES(1,1,'{}',0,0);
+		INSERT INTO outbox_deliveries(outbox_id,delivery_id) VALUES(1,1);
+		INSERT INTO messages(destination_id,message_key,message_id,chat_id,thread_id,format,state_json,created_at,updated_at)
+		VALUES(1,'ci:1','42','-1','','classic','{}',0,0)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := mustOpen(t, path)
+	if ref, err := s.MessageFor(1, "ci:1"); err != nil || ref == nil || ref.MessageID != "42" {
+		t.Fatalf("lost v8 reference: %+v %v", ref, err)
+	}
+	it := claim(t, s, nil)
+	if it == nil {
+		t.Fatal("lost v8 queue")
+	}
+	if err := s.MarkDone(it.ID); err != nil {
+		t.Fatal(err)
+	}
+	if deliveryStatus(t, s, "v8") != DeliveryDelivered {
+		t.Fatal("lost v8 delivery link")
+	}
+	if _, err := s.db.Exec(`INSERT INTO notification_states VALUES(1,'ci:1','null','{}',0)`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAggregatePruningRetainsPendingAndCascadesDestination(t *testing.T) {
+	s, a, b := outboxStore(t)
+	for _, dest := range []Destination{a, b} {
+		if _, err := s.db.Exec(`INSERT INTO notification_states VALUES(?,'ci:1','null','{}',0)`, dest.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	enqueue(t, s, "pending", a)
+	if _, err := s.PruneMessages(t0); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM notification_states").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("pruning count=%d %v", count, err)
+	}
+	if _, err := s.db.Exec("DELETE FROM destinations WHERE id=?", a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM notification_states").Scan(&count); err != nil || count != 0 {
+		t.Fatal("aggregate left after destination removal")
+	}
+}

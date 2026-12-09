@@ -31,9 +31,10 @@ import (
 // but notification-relevant events are far smaller).
 const maxPayloadSize = 10 << 20
 
-// Queue is told when new messages were stored in the outbox.
+// Queue atomically records webhook deliveries and wakes the send workers.
 type Queue interface {
 	Notify()
+	EnqueueDelivery(storage.Delivery, []storage.OutboxItem) (int64, error)
 }
 
 // Config holds the server settings.
@@ -312,7 +313,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	// 202: the messages are stored and the outbox sends them. A failed send
 	// is retried there, so GitLab never sees an error and disables the hook.
 	entry.HTTPStatus, entry.Duration = http.StatusAccepted, time.Since(start)
-	if _, err := s.store.EnqueueDelivery(entry, items); err != nil {
+	if _, err := s.queue.EnqueueDelivery(entry, items); err != nil {
 		log.Printf(i18n.T(lang, i18n.MsgDeliveryLogFailed), err)
 		reply(http.StatusInternalServerError, "Internal Server Error", storage.DeliveryFailed, err.Error())
 		return

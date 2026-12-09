@@ -24,6 +24,14 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Added
 
+- Pending edit coalescing (NTF-23): keyed snapshots share one queue entry and accumulate state, with a default
+  2s quiet window and 10s maximum delay. Final CI snapshots bypass the window. In-flight requests stay immutable;
+  updates received during a failed request merge into its retry without bypassing retry-after. Every webhook
+  keeps its own delivery history and follows the shared message through completion or redelivery.
+- Editable notifications (NTF-20): message IDs, actual chat/thread/format and accumulated event state are kept
+  in SQLite. Updates with the same event key edit the existing Telegram, Discord or MAX message; deleted or
+  expired messages are replaced. `outbox.edit_max_age_days` defaults to 7; 0 disables editing. Completed GitHub
+  workflow runs are keyed by repository, run ID and attempt, and GitLab pipelines by repository and pipeline ID.
 - MAX (NTF-50): the bot posts to MAX group chats and runs every command there, personal DMs included. Updates
   come by webhook (`<public_url>/max/updates`, secret-checked) when `server.public_url` is HTTPS on port 443, and by
   long polling otherwise. Messages are HTML with link buttons; `messengers.max.api_url` replaces the API base.
@@ -54,6 +62,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Changed
 
+- Integration coverage now sends one signed webhook through the real Telegram, Discord and MAX HTTP adapters,
+  checking per-chat languages, topic routing, successful queue completion and duplicate suppression.
 - Repositories, chats (destinations) and subscriptions are stored per messenger; a repository can be connected to
   several chats.
 - Chat commands are handled by the core, the same way for every messenger.
@@ -66,6 +76,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Fixed
 
+- Discord tests select the request being checked instead of whichever request arrived last, so background
+  command registration no longer causes intermittent send, thread and interaction test failures.
 - The bot token no longer appears in error texts (logs, `/healthz`, the stored send errors) when a request to
   the Telegram API fails at the network level.
 

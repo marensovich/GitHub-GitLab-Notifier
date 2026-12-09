@@ -107,6 +107,7 @@ func (d *Discord) Name() string { return Name }
 // Caps implements messenger.Messenger.
 func (d *Discord) Caps() messenger.Caps {
 	return messenger.Caps{
+		Edit:             true,
 		Threads:          true,
 		ForumOnlyThreads: true,
 		HiddenCommands:   true,

@@ -1,0 +1,13 @@
+{
+  "action": "completed",
+  "workflow_job": {
+    "id": 71, "run_id": 42, "run_attempt": 1,
+    "name": "test <linux>", "workflow_name": "CI",
+    "html_url": "https://github.com/octo/hello/actions/runs/42/job/71",
+    "head_branch": "main", "head_sha": "59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5",
+    "status": "completed", "conclusion": "failure",
+    "created_at": "2026-10-30T10:00:00Z",
+    "started_at": "2026-10-30T10:00:05Z", "completed_at": "2026-10-30T10:02:00Z"
+  },
+  "repository": {"full_name": "octo/hello", "html_url": "https://github.com/octo/hello"}
+}

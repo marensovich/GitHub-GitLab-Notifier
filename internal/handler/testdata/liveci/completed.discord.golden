@@ -1,0 +1,115 @@
+--- en ---
+{
+  "embeds": [
+    {
+      "title": "❌ CI failed · #57 Build & Test",
+      "url": "https://github.com/octo/hello/actions/runs/42/attempts/1",
+      "description": "**Jobs**\n• [build](https://github.com/octo/hello/actions/runs/42/job/3) — ✅ CI passed · 1m 45s\n• [deploy](https://github.com/octo/hello/actions/runs/42/job/4) — ⏭️ CI skipped\n• [lint](https://github.com/octo/hello/actions/runs/42/job/1) — ✅ CI passed · 12s\n• [test <linux\\>](https://github.com/octo/hello/actions/runs/42/job/2) — ❌ CI failed · 1m 40s",
+      "color": 13574702,
+      "timestamp": "2026-10-30T10:02:05Z",
+      "author": {
+        "name": "octo/hello",
+        "url": "https://github.com/octo/hello"
+      },
+      "fields": [
+        {
+          "name": "Branch",
+          "value": "`main` · [59b20b8](https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5)"
+        },
+        {
+          "name": "Commit",
+          "value": "fix: handle <empty\\> payload",
+          "inline": true
+        },
+        {
+          "name": "Duration",
+          "value": "2m 5s",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "@octocat"
+      }
+    }
+  ],
+  "components": [
+    {
+      "type": 1,
+      "components": [
+        {
+          "type": 2,
+          "style": 5,
+          "label": "Open run",
+          "url": "https://github.com/octo/hello/actions/runs/42/attempts/1"
+        },
+        {
+          "type": 2,
+          "style": 5,
+          "label": "Failed job",
+          "url": "https://github.com/octo/hello/actions/runs/42/job/2"
+        }
+      ]
+    }
+  ],
+  "allowed_mentions": {
+    "parse": []
+  }
+}
+
+--- ru ---
+{
+  "embeds": [
+    {
+      "title": "❌ CI упал · #57 Build & Test",
+      "url": "https://github.com/octo/hello/actions/runs/42/attempts/1",
+      "description": "**Задачи**\n• [build](https://github.com/octo/hello/actions/runs/42/job/3) — ✅ CI успешно · 1m 45s\n• [deploy](https://github.com/octo/hello/actions/runs/42/job/4) — ⏭️ CI пропущен\n• [lint](https://github.com/octo/hello/actions/runs/42/job/1) — ✅ CI успешно · 12s\n• [test <linux\\>](https://github.com/octo/hello/actions/runs/42/job/2) — ❌ CI упал · 1m 40s",
+      "color": 13574702,
+      "timestamp": "2026-10-30T10:02:05Z",
+      "author": {
+        "name": "octo/hello",
+        "url": "https://github.com/octo/hello"
+      },
+      "fields": [
+        {
+          "name": "Ветка",
+          "value": "`main` · [59b20b8](https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5)"
+        },
+        {
+          "name": "Коммит",
+          "value": "fix: handle <empty\\> payload",
+          "inline": true
+        },
+        {
+          "name": "Длительность",
+          "value": "2m 5s",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "@octocat"
+      }
+    }
+  ],
+  "components": [
+    {
+      "type": 1,
+      "components": [
+        {
+          "type": 2,
+          "style": 5,
+          "label": "Открыть запуск",
+          "url": "https://github.com/octo/hello/actions/runs/42/attempts/1"
+        },
+        {
+          "type": 2,
+          "style": 5,
+          "label": "Упавшая задача",
+          "url": "https://github.com/octo/hello/actions/runs/42/job/2"
+        }
+      ]
+    }
+  ],
+  "allowed_mentions": {
+    "parse": []
+  }
+}

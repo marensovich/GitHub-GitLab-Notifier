@@ -111,6 +111,7 @@ func (t *Telegram) Name() string { return Name }
 
 func (t *Telegram) Caps() messenger.Caps {
 	return messenger.Caps{
+		Edit:          true,
 		Threads:       true,
 		Looks:         []string{"rich", "classic"},
 		ButtonsPerRow: 3,

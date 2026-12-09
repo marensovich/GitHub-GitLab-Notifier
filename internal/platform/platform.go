@@ -61,6 +61,7 @@ var (
 	GitHubIssueComment      = EventType{"issue_comment", GitHub, TopicIssues}
 	GitHubRelease           = EventType{"release", GitHub, TopicReleases}
 	GitHubWorkflowRun       = EventType{"workflow_run", GitHub, TopicCI}
+	GitHubWorkflowJob       = EventType{"workflow_job", GitHub, TopicCI}
 
 	// GitLab (X-Gitlab-Event header)
 	GitLabPush              = EventType{"Push Hook", GitLab, TopicPushes}
@@ -78,7 +79,7 @@ var registry = func() map[Platform]map[string]EventType {
 	all := []EventType{
 		GitHubPing, GitHubPush, GitHubStar, GitHubFork,
 		GitHubPullRequest, GitHubPullRequestReview, GitHubIssues, GitHubIssueComment,
-		GitHubRelease, GitHubWorkflowRun,
+		GitHubRelease, GitHubWorkflowRun, GitHubWorkflowJob,
 		GitLabPush, GitLabTagPush, GitLabMergeRequest, GitLabIssue, GitLabConfidentialIssue,
 		GitLabNote, GitLabConfidentialNote, GitLabPipeline, GitLabRelease,
 	}
