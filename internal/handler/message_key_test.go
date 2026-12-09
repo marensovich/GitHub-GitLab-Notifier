@@ -27,6 +27,9 @@ func TestWorkflowMessageKeySeparatesAttemptsAndHosts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if !n.Final {
+			t.Error("completed workflow is not marked final")
+		}
 		return n.Key
 	}
 	first := renderKey()
@@ -49,7 +52,7 @@ func TestWorkflowMessageKeySeparatesAttemptsAndHosts(t *testing.T) {
 
 func TestPipelineMessageKey(t *testing.T) {
 	n, err := (&GitLabPipelineHandler{}).Handle(i18n.EN, []byte(`{"project":{"web_url":"https://git.example.com/team/app"},"object_attributes":{"id":123,"status":"success"}}`))
-	if err != nil || n.Key != "gitlab:git.example.com/team/app:pipeline:123" {
+	if err != nil || !n.Final || n.Key != "gitlab:git.example.com/team/app:pipeline:123" {
 		t.Fatalf("key=%q err=%v", n.Key, err)
 	}
 }

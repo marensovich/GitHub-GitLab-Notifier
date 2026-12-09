@@ -227,6 +227,7 @@ func (h *GitHubWorkflowRunHandler) Handle(lang i18n.Lang, payload []byte) (notif
 		}
 		n.Key = fmt.Sprintf("%s:%d", key, attempt)
 	}
+	n.Final = true
 	return n, nil
 }
 

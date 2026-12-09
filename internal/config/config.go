@@ -45,7 +45,23 @@ type Config struct {
 
 // Outbox configures edits of keyed notifications. Zero disables editing.
 type Outbox struct {
-	EditMaxAgeDays *int `yaml:"edit_max_age_days"`
+	EditMaxAgeDays *int           `yaml:"edit_max_age_days"`
+	EditDebounce   *time.Duration `yaml:"edit_debounce"`
+	EditMaxDelay   *time.Duration `yaml:"edit_max_delay"`
+}
+
+func (c *Config) EditDebounce() time.Duration {
+	if c.Outbox.EditDebounce != nil {
+		return *c.Outbox.EditDebounce
+	}
+	return 2 * time.Second
+}
+
+func (c *Config) EditMaxDelay() time.Duration {
+	if c.Outbox.EditMaxDelay != nil {
+		return *c.Outbox.EditMaxDelay
+	}
+	return 10 * time.Second
 }
 
 func (c *Config) EditMaxAge() time.Duration {
@@ -192,6 +208,14 @@ func (c *Config) MetricsEnabled() bool { return c.Metrics.Enabled == nil || *c.M
 
 func (c *Config) validate() error {
 	var errs []error
+	for key, value := range map[string]time.Duration{"edit_debounce": c.EditDebounce(), "edit_max_delay": c.EditMaxDelay()} {
+		if value < 0 || value > 0 && value < time.Millisecond {
+			errs = append(errs, fmt.Errorf("outbox.%s: must be zero or at least 1ms", key))
+		}
+	}
+	if c.EditMaxDelay() < c.EditDebounce() {
+		errs = append(errs, errors.New("outbox.edit_max_delay: must be at least edit_debounce"))
+	}
 	if days := c.Outbox.EditMaxAgeDays; days != nil {
 		if *days < 0 || int64(*days) > int64((1<<63-1)/(24*time.Hour)) {
 			errs = append(errs, errors.New("outbox.edit_max_age_days: must be non-negative and fit a duration"))

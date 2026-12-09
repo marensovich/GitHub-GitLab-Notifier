@@ -32,6 +32,10 @@ outbox:
   # Update messages with the same event key for this many days after sending.
   # Older or deleted messages are replaced; 0 always sends a new message.
   edit_max_age_days: 7
+  # Quiet window for edits of the same event; 0s disables waiting.
+  edit_debounce: 2s
+  # Maximum postponement from the first pending update (rate limits still apply).
+  edit_max_delay: 10s
 
 defaults:
   # Language of logs and of chats that have not chosen one: en or ru.

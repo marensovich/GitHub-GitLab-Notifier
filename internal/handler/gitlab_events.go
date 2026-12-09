@@ -351,6 +351,7 @@ func (h *GitLabPipelineHandler) Handle(lang i18n.Lang, payload []byte) (notify.N
 	}
 	n := ciNotification(lang, v)
 	n.Key = eventMessageKey("gitlab", dto.Project.WebURL, "pipeline", int64(p.ID))
+	n.Final = true
 	return n, nil
 }
 

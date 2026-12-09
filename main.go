@@ -128,6 +128,7 @@ func serve(cfg *config.Config) error {
 	// The webhook server stores messages; the outbox sends and retries them.
 	o := outbox.New(store, ms, m, time.Now)
 	o.SetEditMaxAge(cfg.EditMaxAge())
+	o.SetEditDebounce(cfg.EditDebounce(), cfg.EditMaxDelay())
 	o.SetThreadMaker(core.MakeThread)
 	running.Add(1)
 	go func() {

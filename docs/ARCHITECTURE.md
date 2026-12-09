@@ -56,6 +56,8 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 - **Delivery** (`deliveries`): the webhook log used for deduplication and the panel; metadata only.
 - **Message** (`messages`): the last remote message ID for `(destination, event key)`, its actual chat, thread,
   rendering format, creation/update timestamps and accumulated state.
+- **Outbox delivery link** (`outbox_deliveries`): each webhook represented by a shared outbound snapshot.
+  All linked deliveries wait for all their destinations, and follow shared failures and redeliveries together.
 
 Migrations run on start, in order, each once. Before the first 2.0 migration a 1.x database is copied to
 `<db>.1x-backup`.
@@ -72,6 +74,25 @@ absent entries survive. Future CI handlers can use job IDs as names. The referen
 are committed together. Remote requests remain at-least-once: a crash or uncertain network result between
 the messenger call and its SQLite commit may cause a retry. References with no update within the edit window
 are pruned hourly (7 days when editing is disabled).
+
+`Outbox.EnqueueDelivery` marks snapshots eligible for coalescing before storage writes the webhook journal
+and queue changes in one transaction. Pending snapshots match on destination, event key, thread and private-DM
+membership scope. The newest payload wins, with named state entries accumulated. Source-specific event ordering
+belongs to the handlers; coalescing itself uses arrival order.
+
+An initial pending send stays immediately due. Edits wait `edit_debounce` (default 2s) after the latest change,
+bounded by `edit_max_delay` (10s) after the first. `Notification.Final` skips that window; an observed final
+snapshot keeps the queue entry urgent even if another snapshot arrives. Retry-after and ordinary retry
+deadlines are separate lower bounds and can exceed the debounce maximum. Per-destination FIFO is retained.
+Notification edits use the adapter's per-chat rate without burst, including final updates. The latest stored
+message update anchors that spacing across event keys and process restarts. Local scheduling waits do not
+consume a send token or count as failed API calls.
+
+An in-flight row is immutable. New arrivals form one pending successor; when a request fails, its successor
+is merged back into the retry with all delivery links, state and the retry floor intact. Claiming rechecks
+the due time atomically, so a worker cannot claim a snapshot whose quiet window was extended after selection.
+Scheduling and delivery links survive restarts. Completed CI events are final; intermediate CI events and
+job aggregation are added separately by NTF-21/22.
 
 An adapter's `Send` returns an error that `messenger.Classify` sorts into a class, and the outbox acts on the
 class, not on the messenger:

@@ -69,9 +69,10 @@ func TestKeyedWebhookLifecycle(t *testing.T) {
 	must(t, err)
 	e := &env{store: store}
 	e.connect(t, d, "https://github.com/octo/hello", "secret")
+	clock := time.Now()
 	wire := func() {
 		e.store = store
-		e.o = outbox.New(store, map[string]messenger.Messenger{"telegram": adapter}, nil, time.Now)
+		e.o = outbox.New(store, map[string]messenger.Messenger{"telegram": adapter}, nil, func() time.Time { return clock })
 		e.srv = New(Config{DefaultLang: i18n.EN}, dispatcher.NewDispatcher(i18n.EN, false), store, e.o)
 	}
 	wire()
@@ -83,6 +84,7 @@ func TestKeyedWebhookLifecycle(t *testing.T) {
 	run["id"], run["run_attempt"] = 42, 1
 	post := func(delivery string) {
 		t.Helper()
+		clock = clock.Add(time.Second)
 		body, err := json.Marshal(payload)
 		must(t, err)
 		headers := ghHeaders("workflow_run")

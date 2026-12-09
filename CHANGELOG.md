@@ -24,6 +24,10 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Added
 
+- Pending edit coalescing (NTF-23): keyed snapshots share one queue entry and accumulate state, with a default
+  2s quiet window and 10s maximum delay. Final CI snapshots bypass the window. In-flight requests stay immutable;
+  updates received during a failed request merge into its retry without bypassing retry-after. Every webhook
+  keeps its own delivery history and follows the shared message through completion or redelivery.
 - Editable notifications (NTF-20): message IDs, actual chat/thread/format and accumulated event state are kept
   in SQLite. Updates with the same event key edit the existing Telegram, Discord or MAX message; deleted or
   expired messages are replaced. `outbox.edit_max_age_days` defaults to 7; 0 disables editing. Completed GitHub
