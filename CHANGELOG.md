@@ -24,6 +24,8 @@ Foundation of 2.0: one core for several messengers, with Telegram, Discord and M
 
 ### Added
 
+- Plain-text notification rendering (NTF-12) and expandable previews of messages the send queue gave up on
+  in the web panel; previews escape HTML, mask configured and repository secrets, and limit their length.
 - MAX (NTF-50): the bot posts to MAX group chats and runs every command there, personal DMs included. Updates
   come by webhook (`<public_url>/max/updates`, secret-checked) when `server.public_url` is HTTPS on port 443, and by
   long polling otherwise. Messages are HTML with link buttons; `messengers.max.api_url` replaces the API base.
