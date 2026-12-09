@@ -19,6 +19,13 @@ type Sent struct {
 	N      notify.Notification
 }
 
+type NotificationEdit struct {
+	Target messenger.Target
+	Ref    messenger.MessageRef
+	Lang   i18n.Lang
+	N      notify.Notification
+}
+
 // Replied is a recorded command reply.
 type Replied struct {
 	Command messenger.Command
@@ -52,11 +59,13 @@ type Messenger struct {
 	fail func(call int, t messenger.Target) error
 	call int
 
-	Sent    []Sent
-	Replies []Replied
-	Edits   []Edited
-	Answers []Answered
-	Threads []Thread
+	Sent                []Sent
+	Replies             []Replied
+	Edits               []Edited
+	Answers             []Answered
+	Threads             []Thread
+	NotificationEdits   []NotificationEdit
+	NotificationEditErr error
 	// Admins holds chatID+"/"+userID of chat admins.
 	Admins map[string]bool
 	// NoThreadRights lists chats where the bot cannot manage threads.
@@ -150,7 +159,17 @@ func (m *Messenger) Send(ctx context.Context, t messenger.Target, look string, l
 		}
 	}
 	m.Sent = append(m.Sent, Sent{Target: t, Look: look, Lang: lang, N: n})
+	if len(m.Attempts) == 0 {
+		return []notify.Attempt{{Format: look, MessageID: strconv.Itoa(len(m.Sent))}}, nil
+	}
 	return m.Attempts, nil
+}
+
+func (m *Messenger) EditNotification(_ context.Context, to messenger.Target, ref messenger.MessageRef, lang i18n.Lang, n notify.Notification) ([]notify.Attempt, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.NotificationEdits = append(m.NotificationEdits, NotificationEdit{Target: to, Ref: ref, Lang: lang, N: n})
+	return []notify.Attempt{{Format: ref.Format, MessageID: ref.ID, Err: m.NotificationEditErr}}, m.NotificationEditErr
 }
 
 func (m *Messenger) Reply(_ context.Context, c messenger.Command, r messenger.Reply) (any, error) {

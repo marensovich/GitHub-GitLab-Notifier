@@ -16,7 +16,7 @@ event gets its own topic.
 **Why?** Because sometimes you don't want to check email or open an app — you just want a message when something
 happens in your repo.
 
-- 🔔 **19 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
+- 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
 - 💬 **Three messengers, one bot**: Telegram, Discord and MAX, alone or together; a repository can post to
   several chats
@@ -82,10 +82,18 @@ Upgrading from 1.x? See [docs/MIGRATION-2.0.md](docs/MIGRATION-2.0.md).
 | `issues`              | opened, closed (incl. "not planned"), reopened                       | 🐛 Issues        |
 | `issue_comment`       | new comment on an issue or pull request                              | 🐛 Issues        |
 | `release`             | published release / pre-release                                      | 📦 Releases      |
-| `workflow_run`        | completed GitHub Actions run: success, failure, cancelled            | ⚙️ CI/CD         |
+| `workflow_run`        | GitHub Actions run: requested, in progress, completed                | ⚙️ CI/CD         |
+| `workflow_job`        | jobs: queued, in progress, completed; updates the run message         | ⚙️ CI/CD         |
 | `star`                | starred, unstarred                                                   | ⭐ Stars          |
 | `fork`                | repository forked                                                    | ⭐ Stars          |
 | `ping`                | webhook created (setup confirmation)                                 | General          |
+
+For live GitHub CI, enable both **Workflow runs** and **Workflow jobs** in the webhook.
+Each run attempt updates one message with job statuses, durations and a link to a failed job.
+Job state is saved with the webhook before sending, so failed sends and restarts do not lose it;
+late events cannot move a completed run or job back to queued/running. A rerun creates a new
+message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
+Subscription branch filters and automatic webhook registration are tracked separately (NTF-33/NTF-71).
 
 ### GitLab (`X-Gitlab-Event`)
 
@@ -603,7 +611,13 @@ dropped. The log is pruned after `storage.deliveries_retention_days` (14 by defa
    forum chat gets the message in the topic (Telegram) or post (Discord) of the event category; a deleted one falls
    back to the main chat (Telegram) or is created again (Discord).
 5. Telegram sends the look the chat chose; a rich message Telegram rejects is sent again in the classic look.
-6. A failed send is retried with growing delays, up to 10 attempts. A chat the bot was removed from is marked
+6. Completed CI events carry a stable key: another update for the same GitHub run/attempt or GitLab pipeline
+   edits its previous message. The reference survives restarts; a deleted message or one older than
+   `outbox.edit_max_age_days` (7 by default) is replaced. Set it to 0 to always send a new message.
+7. Pending updates for one event are combined. `outbox.edit_debounce` waits for 2s of quiet, capped at
+   `outbox.edit_max_delay` (10s) from the first update. First sends and final CI statuses have no debounce wait;
+   rate limits, retries and per-chat ordering still apply. Set `edit_debounce: 0s` to merge without waiting.
+8. A failed send is retried with growing delays, up to 10 attempts. A chat the bot was removed from is marked
    inactive and gets nothing until a command is used in it again; a Telegram group that became a supergroup is
    followed to its new ID.
 
@@ -687,6 +701,8 @@ SQLite file (`storage.path`, default `data/notifier.db`), upgraded automatically
 | `threads`, `routes` | Topics/posts of a chat and which event category goes where |
 | `subscriptions` | Which chat gets which repository                               |
 | `outbox`        | The send queue                                                 |
+| `messages`      | Event keys, sent message IDs and accumulated state for edits   |
+| `outbox_deliveries` | Webhooks represented by each queued snapshot              |
 | `people`, `accounts` | Linked GitHub/GitLab accounts for personal DMs            |
 | `deliveries`    | Webhook delivery log (metadata only)                           |
 

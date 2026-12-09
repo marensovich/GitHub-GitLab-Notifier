@@ -1,0 +1,57 @@
+topic: ci
+
+--- en rich ---
+<h4>⚙️ CI running</h4>
+<p><b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b></p>
+<table compact>
+<tr><td>Repository</td><td><a href="https://github.com/octo/hello">octo/hello</a></td></tr>
+<tr><td>Branch</td><td><code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a></td></tr>
+<tr><td>Commit</td><td>fix: handle &lt;empty&gt; payload</td></tr>
+</table>
+<details><summary>Jobs (4)</summary><ul><li><a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ⚙️ CI running</li><li><a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏳ CI queued</li><li><a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ✅ CI passed · 12s</li><li><a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ❌ CI failed · 1m 40s</li></ul></details>
+<p><tg-button type="url" style="primary" url="https://github.com/octo/hello/actions/runs/42/attempts/1">Open run</tg-button> <tg-button type="url" style="danger" url="https://github.com/octo/hello/actions/runs/42/job/2">Failed job</tg-button></p>
+<footer><a href="https://github.com/octocat">@octocat</a> · <tg-time unix="1793354405" format="r">2026-10-30 10:00 UTC</tg-time></footer>
+
+--- en classic ---
+⚙️ CI running
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b>
+Branch: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+Commit: fix: handle &lt;empty&gt; payload
+👤 <a href="https://github.com/octocat">@octocat</a>
+
+<b>Jobs:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ⚙️ CI running
+  <a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏳ CI queued
+  <a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ✅ CI passed · 12s
+  <a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ❌ CI failed · 1m 40s
+buttons: [Open run](https://github.com/octo/hello/actions/runs/42/attempts/1) primary | [Failed job](https://github.com/octo/hello/actions/runs/42/job/2) danger
+
+--- ru rich ---
+<h4>⚙️ CI выполняется</h4>
+<p><b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b></p>
+<table compact>
+<tr><td>Репозиторий</td><td><a href="https://github.com/octo/hello">octo/hello</a></td></tr>
+<tr><td>Ветка</td><td><code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a></td></tr>
+<tr><td>Коммит</td><td>fix: handle &lt;empty&gt; payload</td></tr>
+</table>
+<details><summary>Задачи (4)</summary><ul><li><a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ⚙️ CI выполняется</li><li><a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏳ CI в очереди</li><li><a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ✅ CI успешно · 12s</li><li><a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ❌ CI упал · 1m 40s</li></ul></details>
+<p><tg-button type="url" style="primary" url="https://github.com/octo/hello/actions/runs/42/attempts/1">Открыть запуск</tg-button> <tg-button type="url" style="danger" url="https://github.com/octo/hello/actions/runs/42/job/2">Упавшая задача</tg-button></p>
+<footer><a href="https://github.com/octocat">@octocat</a> · <tg-time unix="1793354405" format="r">2026-10-30 10:00 UTC</tg-time></footer>
+
+--- ru classic ---
+⚙️ CI выполняется
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">#57 Build &amp; Test</a></b>
+Ветка: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+Коммит: fix: handle &lt;empty&gt; payload
+👤 <a href="https://github.com/octocat">@octocat</a>
+
+<b>Задачи:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/3">build</a> — ⚙️ CI выполняется
+  <a href="https://github.com/octo/hello/actions/runs/42/job/4">deploy</a> — ⏳ CI в очереди
+  <a href="https://github.com/octo/hello/actions/runs/42/job/1">lint</a> — ✅ CI успешно · 12s
+  <a href="https://github.com/octo/hello/actions/runs/42/job/2">test &lt;linux&gt;</a> — ❌ CI упал · 1m 40s
+buttons: [Открыть запуск](https://github.com/octo/hello/actions/runs/42/attempts/1) primary | [Упавшая задача](https://github.com/octo/hello/actions/runs/42/job/2) danger

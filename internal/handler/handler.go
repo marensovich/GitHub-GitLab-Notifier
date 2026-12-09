@@ -39,6 +39,7 @@ func All() []EventHandler {
 		&GitHubIssueCommentHandler{},
 		&GitHubReleaseHandler{},
 		&GitHubWorkflowRunHandler{},
+		&GitHubWorkflowJobHandler{},
 
 		// GitLab
 		&GitLabPushHandler{},

@@ -1,0 +1,23 @@
+--- en ---
+⚙️ CI running
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">CI</a></b>
+Branch: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+
+<b>Jobs:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/71">test &lt;linux&gt;</a> — ❌ CI failed · 1m 55s
+[Open run](https://github.com/octo/hello/actions/runs/42/attempts/1)
+[Failed job](https://github.com/octo/hello/actions/runs/42/job/71)
+
+--- ru ---
+⚙️ CI выполняется
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/attempts/1">CI</a></b>
+Ветка: <code>main</code> · <a href="https://github.com/octo/hello/commit/59b20b8d5c6ff8d09518454d4dd8b7b30f095ab5">59b20b8</a>
+
+<b>Задачи:</b>
+  <a href="https://github.com/octo/hello/actions/runs/42/job/71">test &lt;linux&gt;</a> — ❌ CI упал · 1m 55s
+[Открыть запуск](https://github.com/octo/hello/actions/runs/42/attempts/1)
+[Упавшая задача](https://github.com/octo/hello/actions/runs/42/job/71)

@@ -7,6 +7,7 @@ package outbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"sort"
@@ -67,8 +68,10 @@ type Outbox struct {
 	limiters map[string]*limiter
 	// sendTimeout bounds one send, so a hung request cannot stop the
 	// messenger's worker.
-	sendTimeout time.Duration
-	makeThread  ThreadMaker
+	sendTimeout                time.Duration
+	editMaxAge                 time.Duration
+	editDebounce, editMaxDelay time.Duration
+	makeThread                 ThreadMaker
 
 	mu      sync.Mutex
 	members map[memberKey]memberAnswer
@@ -105,6 +108,8 @@ func New(store *storage.Store, ms map[string]messenger.Messenger, m *metrics.Met
 	m.SetOutboxCounts(store.OutboxCounts)
 	o := &Outbox{store: store, ms: ms, metrics: m, clock: clock,
 		wake: map[string]chan struct{}{}, limiters: map[string]*limiter{}, sendTimeout: sendTimeout,
+		editMaxAge:   7 * 24 * time.Hour,
+		editDebounce: 2 * time.Second, editMaxDelay: 10 * time.Second,
 		members: map[memberKey]memberAnswer{}}
 	for name, msg := range ms {
 		o.wake[name] = make(chan struct{}, 1)
@@ -139,10 +144,12 @@ func (o *Outbox) Run(ctx context.Context) {
 			done <- struct{}{}
 		}()
 	}
-	go o.prune(ctx)
+	pruned := make(chan struct{})
+	go func() { o.prune(ctx); close(pruned) }()
 	for range o.ms {
 		<-done
 	}
+	<-pruned
 }
 
 func (o *Outbox) worker(ctx context.Context, name string) {
@@ -150,6 +157,11 @@ func (o *Outbox) worker(ctx context.Context, name string) {
 		wait := o.drain(ctx, name)
 		if wait <= 0 || wait > time.Second {
 			wait = time.Second
+		}
+		if due, err := o.store.NextOutboxDue(name); err != nil {
+			log.Printf("❌ outbox: next due: %v", err)
+		} else if until := due.Sub(o.clock()); !due.IsZero() && until > 0 && until < wait {
+			wait = until
 		}
 		timer := time.NewTimer(wait)
 		select {
@@ -169,6 +181,13 @@ func (o *Outbox) prune(ctx context.Context) {
 	for {
 		if _, err := o.store.PruneOutbox(o.clock()); err != nil {
 			log.Printf("❌ outbox: prune: %v", err)
+		}
+		retention := o.editMaxAge
+		if retention <= 0 {
+			retention = 7 * 24 * time.Hour
+		}
+		if _, err := o.store.PruneMessages(o.clock().Add(-retention)); err != nil {
+			log.Printf("❌ outbox: prune messages: %v", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -207,7 +226,6 @@ func (o *Outbox) drain(ctx context.Context, name string) time.Duration {
 		if it == nil {
 			return 0
 		}
-		lim.take(it.DestinationID, now)
 		o.send(ctx, name, m, it)
 	}
 	return 0
@@ -240,7 +258,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			if wait <= 0 {
 				wait = Delay(1)
 			}
-			if err := o.store.MarkRetry(it.ID, it.Attempts, o.clock().Add(wait), "checking membership: "+err.Error()); err != nil {
+			if err := o.store.MarkRetryWithEdits(it.ID, it.Attempts, o.clock().Add(wait), "checking membership: "+err.Error(), o.editSchedule()); err != nil {
 				log.Printf("❌ outbox: %v", err)
 			}
 			return
@@ -258,7 +276,46 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		}
 	}
 	to := messenger.Target{ChatID: d.ChatID, ThreadID: it.ThreadID}
-	attempts, err := m.Send(ctx, to, p.Look, p.Lang, p.N)
+	previous, err := o.previousMessage(d.ID, &p)
+	if err != nil {
+		o.retry(name, it, err)
+		return
+	}
+	if _, ok := o.editorFor(m, to, previous); ok && m.Caps().PerChatRate > 0 {
+		updated, err := o.store.LatestMessageUpdate(d.ID)
+		if err != nil {
+			o.retry(name, it, err)
+			return
+		}
+		interval := time.Duration(float64(time.Second) / m.Caps().PerChatRate)
+		if due := updated.Add(interval); !updated.IsZero() && due.After(o.clock()) {
+			// Final snapshots bypass debounce, but edits do not burst past
+			// the chat rate. This is a local wait, not a failed API attempt.
+			if err := o.store.MarkRetryWithEdits(it.ID, it.Attempts, due, "", o.editSchedule()); err != nil {
+				log.Printf("❌ outbox: %v", err)
+			}
+			return
+		}
+	}
+	edited := false
+	deliver := func(to messenger.Target) ([]notify.Attempt, error) {
+		edited = false
+		if editor, ok := o.editorFor(m, to, previous); ok {
+			edited = true
+			atts, err := editor.EditNotification(ctx, to, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
+			if !errors.Is(err, messenger.ErrMessageNotFound) {
+				return atts, err
+			}
+			edited = false
+			sent, sendErr := m.Send(ctx, to, p.Look, p.Lang, p.N)
+			return append(atts, sent...), sendErr
+		}
+		return m.Send(ctx, to, p.Look, p.Lang, p.N)
+	}
+	// Waiting for an edit slot or checking membership is not a message send.
+	// Consume the logical-send token only when an adapter is actually called.
+	o.limiters[name].take(it.DestinationID, o.clock())
+	attempts, err := deliver(to)
 	o.count(name, attempts)
 	if to.ThreadID != "" && messenger.Classify(err) == messenger.ClassThreadNotFound {
 		// The thread was deleted or closed: use the main chat from now on.
@@ -267,7 +324,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			log.Printf("❌ outbox: %v", err)
 		}
 		to.ThreadID = ""
-		attempts, err = m.Send(ctx, to, p.Look, p.Lang, p.N)
+		attempts, err = deliver(to)
 		o.count(name, attempts)
 	}
 
@@ -287,15 +344,16 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 				log.Printf("❌ outbox: %v", err)
 			}
 			to.ThreadID = id
-			attempts, err = m.Send(ctx, to, p.Look, p.Lang, p.N)
+			attempts, err = deliver(to)
 			o.count(name, attempts)
 		}
 	}
 
 	switch messenger.Classify(err) {
 	case messenger.ClassOK:
-		if err := o.store.MarkDone(it.ID); err != nil {
-			log.Printf("❌ outbox: %v", err)
+		if err := o.completeMessage(it, to, p, previous, edited, attempts); err != nil {
+			o.retry(name, it, err)
+			return
 		}
 		if d.Inactive {
 			// The chat accepts messages again (e.g. a requeued delivery).
@@ -308,7 +366,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			wait = Delay(1)
 		}
 		o.metrics.SendRetried(name)
-		if err := o.store.MarkRetry(it.ID, it.Attempts, o.clock().Add(wait), err.Error()); err != nil {
+		if err := o.store.MarkRetryWithEdits(it.ID, it.Attempts, o.clock().Add(wait), err.Error(), o.editSchedule()); err != nil {
 			log.Printf("❌ outbox: %v", err)
 		}
 	case messenger.ClassChatMoved:
@@ -322,7 +380,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			break
 		}
 		log.Printf("🔁 %s: chat %s is now %s", name, d.ChatID, to)
-		if err := o.store.MarkRetry(it.ID, it.Attempts, o.clock(), err.Error()); err != nil {
+		if err := o.store.MarkRetryWithEdits(it.ID, it.Attempts, o.clock(), err.Error(), o.editSchedule()); err != nil {
 			log.Printf("❌ outbox: %v", err)
 		}
 	case messenger.ClassChatGone:
@@ -390,7 +448,7 @@ func (o *Outbox) retry(name string, it *storage.OutboxItem, err error) {
 		return
 	}
 	o.metrics.SendRetried(name)
-	if err := o.store.MarkRetry(it.ID, n, o.clock().Add(Delay(n)), err.Error()); err != nil {
+	if err := o.store.MarkRetryWithEdits(it.ID, n, o.clock().Add(Delay(n)), err.Error(), o.editSchedule()); err != nil {
 		log.Printf("❌ outbox: %v", err)
 	}
 }
