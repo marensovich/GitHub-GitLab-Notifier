@@ -4,7 +4,10 @@
 // renders it, and so does all the escaping.
 package notify
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Style is the colour of a button.
 type Style string
@@ -70,6 +73,10 @@ type Button struct {
 
 // Notification is one event notification.
 type Notification struct {
+	// Key identifies a mutable event within a destination; empty means send
+	// a new message. State accumulates named entries for later event updates.
+	Key            string                     `json:",omitempty"`
+	State          map[string]json.RawMessage `json:",omitempty"`
 	Emoji, Heading string
 	// Item is the thing the event is about ("#12 Add dark mode"); may be empty.
 	Item     Link
@@ -88,6 +95,8 @@ type Notification struct {
 type Attempt struct {
 	Format string // FormatRich or FormatClassic
 	Err    error
+	// MessageID is set on a successful send or edit.
+	MessageID string
 }
 
 // Message formats.

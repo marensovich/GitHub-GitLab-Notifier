@@ -126,11 +126,20 @@ func (s *Store) MarkDead(id int64, errText string) error {
 }
 
 func (s *Store) finish(id int64, state, errText string) error {
+	return s.finishWithMessage(id, state, errText, nil)
+}
+
+func (s *Store) finishWithMessage(id int64, state, errText string, message *Message) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if message != nil {
+		if err := saveMessage(tx, message); err != nil {
+			return err
+		}
+	}
 	var delivery sql.NullInt64
 	err = tx.QueryRow(`UPDATE outbox SET state = ?, last_error = CASE WHEN ? != '' THEN ? ELSE last_error END, finished_at = ?
 		WHERE id = ? RETURNING delivery_id`, state, errText, errText, time.Now().UnixMilli(), id).Scan(&delivery)

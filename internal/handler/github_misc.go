@@ -156,6 +156,8 @@ func releaseNotification(lang i18n.Lang, v itemView, tag string) notify.Notifica
 type GitHubWorkflowRunDto struct {
 	Action      string `json:"action"`
 	WorkflowRun struct {
+		ID           int64      `json:"id"`
+		RunAttempt   int        `json:"run_attempt"`
 		Name         string     `json:"name"`
 		RunNumber    int        `json:"run_number"`
 		HTMLURL      string     `json:"html_url"`
@@ -201,7 +203,7 @@ func (h *GitHubWorkflowRunHandler) Handle(lang i18n.Lang, payload []byte) (notif
 		commitURL = dto.Repository.HTMLURL + "/commit/" + run.HeadSHA
 	}
 
-	return ciNotification(lang, ciView{
+	n := ciNotification(lang, ciView{
 		Heading:   i18n.T(lang, headingKey),
 		Style:     style,
 		Repo:      dto.Repository.FullName,
@@ -217,7 +219,15 @@ func (h *GitHubWorkflowRunHandler) Handle(lang i18n.Lang, payload []byte) (notif
 		ActorURL:  run.Actor.HTMLURL,
 		Duration:  run.UpdatedAt.Sub(run.RunStartedAt),
 		Time:      run.UpdatedAt,
-	}), nil
+	})
+	if key := eventMessageKey("github", dto.Repository.HTMLURL, "run", run.ID); key != "" {
+		attempt := run.RunAttempt
+		if attempt <= 0 {
+			attempt = 1
+		}
+		n.Key = fmt.Sprintf("%s:%d", key, attempt)
+	}
+	return n, nil
 }
 
 // ─── CI helpers shared with GitLab pipelines ───

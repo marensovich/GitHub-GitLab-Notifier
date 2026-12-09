@@ -6,12 +6,30 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func envOf(vars map[string]string) func(string) (string, bool) {
 	return func(k string) (string, bool) {
 		v, ok := vars[k]
 		return v, ok
+	}
+}
+
+func TestEditMaxAgeConfiguration(t *testing.T) {
+	if age := mustParse(t, minimal, nil).EditMaxAge(); age != 7*24*time.Hour {
+		t.Errorf("default age=%v", age)
+	}
+	if age := mustParse(t, minimal+"outbox: { edit_max_age_days: 0 }\n", nil).EditMaxAge(); age != 0 {
+		t.Errorf("disabled age=%v", age)
+	}
+	if age := mustParse(t, minimal+"outbox: { edit_max_age_days: 2 }\n", nil).EditMaxAge(); age != 48*time.Hour {
+		t.Errorf("configured age=%v", age)
+	}
+	for _, value := range []string{"-1", "106752"} {
+		if msg := parseErr(t, minimal+"outbox: { edit_max_age_days: "+value+" }\n", nil); !strings.Contains(msg, "outbox.edit_max_age_days") {
+			t.Errorf("bad age error=%q", msg)
+		}
 	}
 }
 

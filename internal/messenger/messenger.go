@@ -11,6 +11,8 @@ import (
 
 // Caps describes what an adapter supports and how fast it may send.
 type Caps struct {
+	// Edit enables updates of keyed notifications through NotificationEditor.
+	Edit bool
 	// Threads is true when events can be routed to threads.
 	Threads bool
 	// Looks lists the message looks a chat can pick; empty or one item
@@ -27,6 +29,17 @@ type Caps struct {
 	// HiddenCommands is true when a command typed in a group is seen by
 	// nobody but the bot (Discord slash commands), so it may carry a token.
 	HiddenCommands bool
+}
+
+// MessageRef identifies a notification and its actual rendering format.
+type MessageRef struct {
+	ID, Format string
+}
+
+// NotificationEditor updates sent notifications, independently of command
+// replies. ErrMessageNotFound asks the outbox to send a replacement.
+type NotificationEditor interface {
+	EditNotification(ctx context.Context, to Target, ref MessageRef, lang i18n.Lang, n notify.Notification) ([]notify.Attempt, error)
 }
 
 // Target is where a notification goes.

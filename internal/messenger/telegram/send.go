@@ -48,8 +48,8 @@ func (t *Telegram) send(ctx context.Context, chatID int64, topicID int, look str
 	var attempts []notify.Attempt
 
 	if t.rich && look != notify.FormatClassic && !t.richMissing.Load() {
-		err := t.sendRich(ctx, chatID, topicID, RenderRich(lang, n))
-		attempts = append(attempts, notify.Attempt{Format: notify.FormatRich, Err: err})
+		id, err := t.sendRich(ctx, chatID, topicID, RenderRich(lang, n))
+		attempts = append(attempts, notify.Attempt{Format: notify.FormatRich, Err: err, MessageID: id})
 		switch {
 		case err == nil:
 			t.contact(nil)
@@ -67,13 +67,13 @@ func (t *Telegram) send(ctx context.Context, chatID int64, topicID int, look str
 	}
 
 	text, keyboard := RenderClassic(lang, n)
-	err := t.sendClassic(ctx, chatID, topicID, text, urlKeyboard(keyboard))
-	attempts = append(attempts, notify.Attempt{Format: notify.FormatClassic, Err: err})
+	id, err := t.sendClassic(ctx, chatID, topicID, text, urlKeyboard(keyboard))
+	attempts = append(attempts, notify.Attempt{Format: notify.FormatClassic, Err: err, MessageID: id})
 	if err != nil && len(keyboard) > 0 && buttonURLRefused(err) {
 		// Telegram refuses some button URLs (e.g. an internal GitLab host);
 		// the links still work as text.
-		err = t.sendClassic(ctx, chatID, topicID, text+buttonLinks(keyboard), nil)
-		attempts = append(attempts, notify.Attempt{Format: notify.FormatClassic, Err: err})
+		id, err = t.sendClassic(ctx, chatID, topicID, text+buttonLinks(keyboard), nil)
+		attempts = append(attempts, notify.Attempt{Format: notify.FormatClassic, Err: err, MessageID: id})
 	}
 	if err != nil {
 		log.Printf(i18n.T(t.lang, i18n.MsgSendFailed), chatID, err)
@@ -83,7 +83,7 @@ func (t *Telegram) send(ctx context.Context, chatID int64, topicID int, look str
 	return attempts, nil
 }
 
-func (t *Telegram) sendRich(ctx context.Context, chatID int64, topicID int, html string) error {
+func (t *Telegram) sendRich(ctx context.Context, chatID int64, topicID int, html string) (string, error) {
 	params := &telego.SendRichMessageParams{
 		ChatID:      telegoutil.ID(chatID),
 		RichMessage: telego.InputRichMessage{HTML: html, SkipEntityDetection: true},
@@ -91,13 +91,20 @@ func (t *Telegram) sendRich(ctx context.Context, chatID int64, topicID int, html
 	if topicID > 0 {
 		params.MessageThreadID = topicID
 	}
-	_, err := t.api.SendRichMessage(ctx, params)
-	return err
+	msg, err := t.api.SendRichMessage(ctx, params)
+	return messageID(msg), err
 }
 
-func (t *Telegram) sendClassic(ctx context.Context, chatID int64, topicID int, text string, markup *telego.InlineKeyboardMarkup) error {
-	_, err := t.api.SendMessage(ctx, classicParams(chatID, topicID, text, markup))
-	return err
+func (t *Telegram) sendClassic(ctx context.Context, chatID int64, topicID int, text string, markup *telego.InlineKeyboardMarkup) (string, error) {
+	msg, err := t.api.SendMessage(ctx, classicParams(chatID, topicID, text, markup))
+	return messageID(msg), err
+}
+
+func messageID(msg *telego.Message) string {
+	if msg == nil || msg.MessageID == 0 {
+		return ""
+	}
+	return strconv.Itoa(msg.MessageID)
 }
 
 func classicParams(chatID int64, topicID int, text string, markup *telego.InlineKeyboardMarkup) *telego.SendMessageParams {

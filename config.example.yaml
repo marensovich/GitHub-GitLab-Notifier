@@ -28,6 +28,11 @@ storage:
   # Days the webhook delivery log is kept; 0 keeps it forever.
   deliveries_retention_days: 14
 
+outbox:
+  # Update messages with the same event key for this many days after sending.
+  # Older or deleted messages are replaced; 0 always sends a new message.
+  edit_max_age_days: 7
+
 defaults:
   # Language of logs and of chats that have not chosen one: en or ru.
   language: en

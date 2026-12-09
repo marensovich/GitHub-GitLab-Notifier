@@ -134,6 +134,7 @@ func (m *Max) Name() string { return Name }
 // Caps implements messenger.Messenger.
 func (m *Max) Caps() messenger.Caps {
 	return messenger.Caps{
+		Edit:          true,
 		ButtonsPerRow: maxButtons,
 		PerChatRate:   2,
 		PerChatBurst:  2,
