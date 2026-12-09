@@ -127,20 +127,29 @@ func TestRealAdaptersFanOut(t *testing.T) {
 	if len(sentMessages) != 3 {
 		t.Fatalf("got %d API sends, want 3: %+v", len(sentMessages), sentMessages)
 	}
+	counts := map[string]int{}
 	for _, message := range sentMessages {
 		switch {
 		case strings.HasSuffix(message.path, "/sendMessage"):
+			counts["telegram"]++
 			if fmt.Sprint(message.body["chat_id"]) != "-1001" || message.body["message_thread_id"] != float64(5) || !strings.Contains(fmt.Sprint(message.body["text"]), "Новый пуш") {
 				t.Errorf("Telegram target or language: %+v", message)
 			}
 		case message.path == "/api/v10/channels/21/messages":
+			counts["discord"]++
 			if !strings.Contains(fmt.Sprint(message.body["embeds"]), "New push") {
 				t.Errorf("Discord language: %+v", message)
 			}
 		case message.path == "/messages":
+			counts["max"]++
 			if message.query.Get("chat_id") != "-3001" || !strings.Contains(fmt.Sprint(message.body["text"]), "Новый пуш") {
 				t.Errorf("MAX target or language: %+v", message)
 			}
+		}
+	}
+	for name := range ms {
+		if counts[name] != 1 {
+			t.Errorf("%s received %d messages, want 1", name, counts[name])
 		}
 	}
 	pending, dead, err := e.store.OutboxCounts()
