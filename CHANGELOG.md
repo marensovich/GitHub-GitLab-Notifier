@@ -6,12 +6,122 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-10
+
+Stable 2.0 release: one core for Telegram, Discord and MAX, durable delivery, live GitHub Actions CI and
+updated English documentation with real Telegram screenshots.
+
+### Upgrading from 1.x
+
+Configuration now uses `config.yaml`, and the database is migrated on first start. Read the
+[migration and rollback guide](https://github.com/marensovich/GitHub-GitLab-Notifier/blob/v2.0.0/docs/MIGRATION-2.0.md)
+and keep a pre-upgrade backup.
+
+For an existing systemd installation, use the stable installer:
+
+```bash
+curl -fsSL https://github.com/marensovich/GitHub-GitLab-Notifier/releases/download/v2.0.0/install.sh -o install-2.0.0.sh
+sudo bash install-2.0.0.sh update --version v2.0.0
+```
+
+Docker image: `ghcr.io/marensovich/github-gitlab-notifier:2.0.0` (also published as `:2.0` and `:latest`).
+
+### Validation and scope
+
+- CI covers race tests, vet, formatting, dependency tidiness, ShellCheck and multi-architecture Docker builds.
+- Upgrade from 1.1.1, persisted sends across restart and backup-based rollback were checked in Docker.
+- The published RC binary was used in a real Telegram chat and forum: `/configure`, `/connect`, `/help`,
+  signed demo webhooks, rich notifications, topic routing and in-place CI updates with four jobs all passed.
+- Discord and MAX have automated HTTP integration coverage. Live Discord validation is deferred; a verified
+  MAX partner account was not available for a live test bot.
+- GitLab currently reports completed pipelines. Live GitLab jobs and mutable PR/MR cards remain planned for 2.1.
+
+### Breaking changes
+
+- Configuration moved from `.env` to `config.yaml` (template: `config.example.yaml`). `${VAR}` and
+  `${VAR:-default}` take values from the environment. Convert a 1.x file once with
+  `notifier migrate-config --from notifier.env --to config.yaml`; `install.sh update` does it for you and keeps the
+  old file as `notifier.env.1x`.
+- `serve` no longer reads `.env`. A `.env` passed to `--config`, or one left without `config.yaml`, stops with the
+  command to run. Without any `config.yaml`, a process environment with `BOT_TOKEN` (Docker `env_file`) still
+  starts from the 1.x variables, with a warning.
+- `--db` and `--lang` still work but are deprecated; `.env.example` is gone.
+- The database schema is upgraded on first start. Before that, a 1.x database is copied once to
+  `<db>.1x-backup`, so a downgrade has something to go back to.
+- Repositories that were in the 1.x database without a chat are dropped by the upgrade.
+
+### Added
+
+- Updated English screenshots from the Telegram client and production admin panel, with a reproducible demo
+  helper and explicit notes about sample panel data and the limits of live messenger validation.
+- Live GitHub Actions CI (NTF-21): workflow and job events update one message per run attempt, including
+  per-job results, durations and a link to a failed job. State survives failed sends and restarts; delayed events
+  cannot regress completed runs or jobs. Enable both **Workflow runs** and **Workflow jobs** in the webhook.
+- Plain-text notification rendering (NTF-12) and expandable previews of messages the send queue gave up on
+  in the web panel; previews escape HTML, mask configured and repository secrets, and limit their length.
+- Pending edit coalescing (NTF-23): keyed snapshots share one queue entry and accumulate state, with a default
+  2s quiet window and 10s maximum delay. Final CI snapshots bypass the window. In-flight requests stay immutable;
+  updates received during a failed request merge into its retry without bypassing retry-after. Every webhook
+  keeps its own delivery history and follows the shared message through completion or redelivery.
+- Editable notifications (NTF-20): message IDs, actual chat/thread/format and accumulated event state are kept
+  in SQLite. Updates with the same event key edit the existing Telegram, Discord or MAX message; deleted or
+  expired messages are replaced. `outbox.edit_max_age_days` defaults to 7; 0 disables editing. Completed GitHub
+  workflow runs are keyed by repository, run ID and attempt, and GitLab pipelines by repository and pipeline ID.
+- MAX (NTF-50): the bot posts to MAX group chats and runs every command there, personal DMs included. Updates
+  come by webhook (`<public_url>/max/updates`, secret-checked) when `server.public_url` is HTTPS on port 443, and by
+  long polling otherwise. Messages are HTML with link buttons; `messengers.max.api_url` replaces the API base.
+- Personal DMs (NTF-30): `/link github|gitlab <token> [host]` ties a GitHub or GitLab account to a Telegram or
+  Discord user, proved by a personal access token that is used for one request and never stored or logged. The bot
+  then writes privately about review requests, assignments, mentions and failed own pipelines in connected
+  repositories; for a private repository only while the person is still in a chat connected to it. `/me` turns
+  each kind off and on, `/unlink` removes a link (bot administrators may remove anyone's), and the web panel has a
+  People page. In Telegram `/link` works only in the private chat and the message with the token is deleted; in
+  Discord it also works in a server, where nobody else sees it. Assignments and review requests are sent only to
+  DMs, so chat messages stay as they were.
+- Subcommands: `serve` (default), `version`, `config check`, `migrate-config`, `db backup <path>`, `help`.
+- Send queue (outbox): every notification is stored first and sent by one worker per messenger, in order per
+  chat, with per-chat and global rate limits. Failures are retried with growing delays for up to 10 attempts; a
+  `429` delays only that chat; a deleted topic falls back to the main chat; a chat the bot lost access to is
+  marked inactive. Messages are not lost on restart. Redelivering a failed webhook from GitHub/GitLab queues it
+  again.
+- Web panel: chats grouped by messenger with their titles and an "inactive" mark; the overview shows the send
+  queue, the last messages given up on and repositories that kept sending webhooks in the last 7 days without
+  any chat subscribed. Error texts on the panel never show the token or webhook secret.
+- `/healthz` reports one check per messenger next to the database.
+- Discord: notifications as embeds with link buttons in text channels and forums (one post per event category,
+  created by `/configure` and again when deleted), slash commands whose answers only the sender sees, and
+  `/discord/interactions` for Discord to call, checked against the application's public key. Mentions in
+  commit messages never ping anyone. The invite link and the endpoint URL are printed on start.
+- Telegram: bot commands are ephemeral, so in a group only the sender sees the command and the bot's answer
+  (Telegram clients that support ephemeral messages; older ones get the usual reply).
+
 ### Changed
 
 - README now shows real Telegram command replies, forum setup and the new message look, captured using the
   published 2.0.0-rc.1 Windows binary. Signed demo webhooks were delivered to the generated Pushes and CI/CD
   topics; the rich CI notification kept the same message ID through its final update. Live Discord validation
   is deferred to a later release; MAX still has automated coverage only.
+
+- Integration coverage now sends one signed webhook through the real Telegram, Discord and MAX HTTP adapters,
+  checking per-chat languages, topic routing, successful queue completion and duplicate suppression.
+- Repositories, chats (destinations) and subscriptions are stored per messenger; a repository can be connected to
+  several chats.
+- Chat commands are handled by the core, the same way for every messenger.
+- Webhooks are answered with `202 QUEUED` once stored; a repository nobody is connected to gets `202 SKIPPED`
+  ("not connected") and is listed on the panel.
+- The Docker image runs `serve` from `/` and reads `/etc/notifier/config.yaml`.
+- README rewritten for 2.0 (`config.yaml`, three messengers, the send queue); new
+  `docs/MIGRATION-2.0.md` (systemd, Docker, going back to 1.1.x) and `docs/ARCHITECTURE.md` (model, error
+  classes, adding a messenger or an event).
+
+### Fixed
+
+- Discord tests select the request being checked instead of whichever request arrived last, so background
+  command registration no longer causes intermittent send, thread and interaction test failures.
+- Telegram initialization accepts the bot information returned by telego 1.14 (`BotFullInfo`), restoring
+  builds after the dependency update.
+- The bot token no longer appears in error texts (logs, `/healthz`, the stored send errors) when a request to
+  the Telegram API fails at the network level.
 
 ## [2.0.0-rc.1] — 2026-12-10
 
@@ -298,7 +408,8 @@ FreeBSD (amd64, arm64).
 - Wrong IP from VPN in `/connect` output
 - HTML parsing error in `/help` (unsupported `<url>` tag)
 
-[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0
 [2.0.0-rc.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0-rc.1
 [1.1.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.0.1...v1.1.0
