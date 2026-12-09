@@ -64,3 +64,14 @@ func (s *Store) PruneMessages(before time.Time) (int64, error) {
 	}
 	return res.RowsAffected()
 }
+
+// LatestMessageUpdate is the latest successful keyed send/edit in a chat.
+// It lets edit rate limits survive a process restart and apply across keys.
+func (s *Store) LatestMessageUpdate(destID int64) (time.Time, error) {
+	var updated sql.NullInt64
+	err := s.db.QueryRow("SELECT MAX(updated_at) FROM messages WHERE destination_id=?", destID).Scan(&updated)
+	if err != nil || !updated.Valid {
+		return time.Time{}, err
+	}
+	return time.UnixMilli(updated.Int64), nil
+}

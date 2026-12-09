@@ -71,7 +71,7 @@ func TestMigrationFromV6PreservesPendingOutbox(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := mustOpen(t, path)
-	if version, err := s.SchemaVersion(); err != nil || version != 7 {
+	if version, err := s.SchemaVersion(); err != nil || version < 7 {
 		t.Fatalf("version=%d err=%v", version, err)
 	}
 	it := claim(t, s, nil)

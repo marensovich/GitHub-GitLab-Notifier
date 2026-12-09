@@ -33,6 +33,26 @@ func TestEditMaxAgeConfiguration(t *testing.T) {
 	}
 }
 
+func TestEditDebounceConfiguration(t *testing.T) {
+	c := mustParse(t, minimal, nil)
+	if c.EditDebounce() != 2*time.Second || c.EditMaxDelay() != 10*time.Second {
+		t.Fatal("wrong debounce defaults")
+	}
+	c = mustParse(t, minimal+"outbox: { edit_debounce: 250ms, edit_max_delay: 2s }\n", nil)
+	if c.EditDebounce() != 250*time.Millisecond || c.EditMaxDelay() != 2*time.Second {
+		t.Fatal("duration overrides not applied")
+	}
+	c = mustParse(t, minimal+"outbox: { edit_debounce: 0s, edit_max_delay: 0s }\n", nil)
+	if c.EditDebounce() != 0 || c.EditMaxDelay() != 0 {
+		t.Fatal("explicit zero was lost")
+	}
+	for _, yaml := range []string{"outbox: { edit_debounce: -1s }", "outbox: { edit_max_delay: 1s }", "outbox: { edit_debounce: 500us }", "outbox: { edit_debounce: bananas }"} {
+		if msg := parseErr(t, minimal+yaml+"\n", nil); msg == "" {
+			t.Fatal("invalid debounce accepted")
+		}
+	}
+}
+
 func mustParse(t *testing.T, yaml string, vars map[string]string) *Config {
 	t.Helper()
 	c, err := Parse([]byte(yaml), envOf(vars))

@@ -10,6 +10,12 @@ import (
 	"GitHub-GitLab-Notifier/storage"
 )
 
+func (o *Outbox) editorFor(m messenger.Messenger, to messenger.Target, previous *storage.Message) (messenger.NotificationEditor, bool) {
+	editor, ok := m.(messenger.NotificationEditor)
+	return editor, ok && m.Caps().Edit && previous != nil && previous.ChatID == to.ChatID &&
+		previous.ThreadID == to.ThreadID && o.editMaxAge > 0 && o.clock().Sub(previous.CreatedAt) < o.editMaxAge
+}
+
 // SetEditMaxAge configures the age of a remote message after which an update
 // sends a replacement. Call before Run; zero disables editing.
 func (o *Outbox) SetEditMaxAge(age time.Duration) { o.editMaxAge = age }

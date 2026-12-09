@@ -606,7 +606,10 @@ dropped. The log is pruned after `storage.deliveries_retention_days` (14 by defa
 6. Completed CI events carry a stable key: another update for the same GitHub run/attempt or GitLab pipeline
    edits its previous message. The reference survives restarts; a deleted message or one older than
    `outbox.edit_max_age_days` (7 by default) is replaced. Set it to 0 to always send a new message.
-7. A failed send is retried with growing delays, up to 10 attempts. A chat the bot was removed from is marked
+7. Pending updates for one event are combined. `outbox.edit_debounce` waits for 2s of quiet, capped at
+   `outbox.edit_max_delay` (10s) from the first update. First sends and final CI statuses have no debounce wait;
+   rate limits, retries and per-chat ordering still apply. Set `edit_debounce: 0s` to merge without waiting.
+8. A failed send is retried with growing delays, up to 10 attempts. A chat the bot was removed from is marked
    inactive and gets nothing until a command is used in it again; a Telegram group that became a supergroup is
    followed to its new ID.
 
@@ -691,6 +694,7 @@ SQLite file (`storage.path`, default `data/notifier.db`), upgraded automatically
 | `subscriptions` | Which chat gets which repository                               |
 | `outbox`        | The send queue                                                 |
 | `messages`      | Event keys, sent message IDs and accumulated state for edits   |
+| `outbox_deliveries` | Webhooks represented by each queued snapshot              |
 | `people`, `accounts` | Linked GitHub/GitLab accounts for personal DMs            |
 | `deliveries`    | Webhook delivery log (metadata only)                           |
 
