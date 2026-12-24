@@ -34,25 +34,33 @@ var reasonButtons = map[personal.Reason]string{
 	personal.Pipeline: i18n.MsgMeBtnPipeline,
 }
 
-// link ties a GitHub or GitLab account to the sender, proved by a token.
-// The token is used for one request and dropped; the message carrying it
-// is deleted where the messenger keeps one.
-func (c *Core) link(r *request) {
-	dm, _ := r.m.(messenger.DirectMessenger)
+// hideToken deletes the message of a command that carries a token and
+// returns the function to answer it with, which points out a token the bot
+// could not delete.
+func (c *Core) hideToken(r *request) (say func(text string)) {
 	undeleted := false
-	if len(r.cmd.Args) > 0 && dm != nil {
-		if err := dm.DeleteCommand(r.ctx, r.cmd); err != nil {
-			log.Printf("❌ %s: delete the /link message in chat %s: %v", r.cmd.Messenger, r.cmd.ChatID, err)
-			undeleted = true
+	if len(r.cmd.Args) > 0 {
+		if dm, ok := r.m.(messenger.DirectMessenger); ok {
+			if err := dm.DeleteCommand(r.ctx, r.cmd); err != nil {
+				log.Printf("❌ %s: delete the /%s message in chat %s: %v", r.cmd.Messenger, r.cmd.Name, r.cmd.ChatID, err)
+				undeleted = true
+			}
 		}
 	}
-	// say answers; a token the bot could not delete is pointed out.
-	say := func(text string) {
+	return func(text string) {
 		if undeleted {
 			text += "\n\n" + i18n.T(r.lang, i18n.MsgLinkDeleteToken)
 		}
 		c.reply(r, text, nil)
 	}
+}
+
+// link ties a GitHub or GitLab account to the sender, proved by a token.
+// The token is used for one request and dropped; the message carrying it
+// is deleted where the messenger keeps one.
+func (c *Core) link(r *request) {
+	dm, _ := r.m.(messenger.DirectMessenger)
+	say := c.hideToken(r)
 	if !r.cmd.IsPrivate && !r.m.Caps().HiddenCommands {
 		say(i18n.T(r.lang, i18n.MsgLinkPrivateOnly))
 		return

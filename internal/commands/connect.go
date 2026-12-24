@@ -125,6 +125,8 @@ func instructions(lang i18n.Lang, repo *storage.Repo, hookURL string) string {
 		sb.WriteString(i18n.T(lang, i18n.MsgConnectGitLab))
 	}
 	sb.WriteString("\n\n")
+	sb.WriteString(i18n.Tf(lang, i18n.MsgConnectAuto, html.EscapeString(repo.URL)))
+	sb.WriteString("\n\n")
 	sb.WriteString(i18n.Tf(lang, i18n.MsgConnectTest, html.EscapeString(hookURL)))
 	return sb.String()
 }

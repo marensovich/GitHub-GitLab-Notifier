@@ -272,7 +272,7 @@ func (m *Max) consume(ctx context.Context, h messenger.Handler, u update) {
 		h.HandleCommand(ctx, messenger.Command{Messenger: Name, ChatID: chat, UserID: u.User.id(), IsPrivate: true, Name: "start"})
 	case "message_created":
 		if c, ok := m.command(ctx, u.Message); ok {
-			log.Printf(i18n.T(m.lang, i18n.MsgNewMessage), u.Message.Sender.Username, c.ChatID, logged(c, u.Message.Body.Text))
+			log.Printf(i18n.T(m.lang, i18n.MsgNewMessage), u.Message.Sender.Username, c.ChatID, messenger.LogText(c, u.Message.Body.Text))
 			h.HandleCommand(ctx, c)
 		}
 	case "message_callback":
@@ -343,18 +343,6 @@ func parseCommand(text, username string) (string, []string, bool) {
 		name = n
 	}
 	return strings.ToLower(name), fields[1:], true
-}
-
-// logged is the text of a command as the log shows it: the arguments of
-// /link never reach the log.
-func logged(c messenger.Command, text string) string {
-	if c.Name != "link" || len(c.Args) == 0 {
-		return text
-	}
-	if p := strings.ToLower(c.Args[0]); p == "github" || p == "gitlab" {
-		return "/link " + p + " [hidden]"
-	}
-	return "/link [hidden]"
 }
 
 // registerCommands sets the command menu, in the default language: MAX

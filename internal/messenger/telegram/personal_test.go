@@ -77,11 +77,15 @@ func TestLinkTokenNotLogged(t *testing.T) {
 	}
 }
 
-func TestLinkArgsNeverLogged(t *testing.T) {
-	for _, text := range []string{"/link ghp_SECRET", "/link gitlab x.y ghp_SECRET", "/link ghp_SECRET a b"} {
-		c := messenger.Command{Name: "link", Args: strings.Fields(text)[1:]}
-		if got := logged(c, text); strings.Contains(got, "ghp_SECRET") {
-			t.Errorf("%q logged as %q", text, got)
-		}
+func TestWebhookTokenNotLogged(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	b, _ := newSendBot(t, false, nil)
+	b.consume(context.Background(), &nopHandler{}, telego.Update{Message: &telego.Message{MessageID: 7,
+		Chat: telego.Chat{ID: 5, Type: telego.ChatTypePrivate}, From: &telego.User{ID: 5, Username: "al"},
+		Text: "/webhook https://github.com/a/b ghp_SECRET"}})
+	if strings.Contains(buf.String(), "ghp_SECRET") || !strings.Contains(buf.String(), "/webhook") {
+		t.Errorf("log %q", buf.String())
 	}
 }

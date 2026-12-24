@@ -361,6 +361,10 @@ var commandOptions = map[string][]optionDef{
 		{Name: "url", Required: true, EN: "Repository URL", RU: "Ссылка на репозиторий"},
 		{Name: "secret", EN: "Webhook secret, to connect a repository added elsewhere", RU: "Секрет вебхука, чтобы подключить репозиторий, добавленный в другом чате"},
 	},
+	"webhook": {
+		{Name: "url", Required: true, EN: "Repository URL", RU: "Ссылка на репозиторий"},
+		{Name: "token", Required: true, EN: "Token that may manage webhooks, used once and not stored", RU: "Токен с правом на вебхуки, используется один раз и не хранится"},
+	},
 	"disconnect": {
 		{Name: "url", Required: true, EN: "Repository URL", RU: "Ссылка на репозиторий"},
 	},
@@ -383,7 +387,7 @@ var commandOptions = map[string][]optionDef{
 }
 
 // personalCommands work in the bot's DM too.
-var personalCommands = map[string]bool{"link": true, "unlink": true, "me": true}
+var personalCommands = map[string]bool{"webhook": true, "link": true, "unlink": true, "me": true}
 
 type appOption struct {
 	Type        int               `json:"type"`
