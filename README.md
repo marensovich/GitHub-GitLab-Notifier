@@ -536,9 +536,9 @@ repository, and `/status` shows it.
 | pull/merge request cards and replies    | the target branch                                   |
 | issues, comments, releases, tag pushes, stars, personal DMs | not filtered                    |
 
-- With the filter `main`, CI that runs on the branch of a pull request is not shown.
-- GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. It names only
-  the branch for forks too, so CI of a pull request from a fork's `main` passes the filter `main`.
+- With the filter `main`, CI that runs on the branch of a pull or merge request is not shown.
+- GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. For
+  forks it gives only the branch name, so CI of a pull request from a fork's `main` passes the filter `main`.
 - A filter applies to new events: a message posted earlier stays as it is.
 
 ---

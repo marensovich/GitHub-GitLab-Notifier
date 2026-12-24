@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"GitHub-GitLab-Notifier/storage"
 )
@@ -76,5 +77,29 @@ func TestBranchFilterKeepsPersonalMessage(t *testing.T) {
 	e.post(t, ghHeaders("workflow_run"), run("feature"))
 	if sent := e.m.SentList(); len(sent) != 1 || len(sent[0].N.Notes) == 0 {
 		t.Fatalf("sent %+v, want the personal message", sent)
+	}
+}
+
+// Jobs of a merge request pipeline name the merge request instead of the
+// branch. They only update a posted pipeline, so they pass every filter.
+func TestBranchFilterAndMergeRequestJobs(t *testing.T) {
+	p := newPREnv(t)
+	for chat, filter := range map[int64]string{200: "feature", 300: "main"} {
+		d := p.chat(t, chat, "en")
+		p.connect(t, d, "https://git.example.com/group/app", "secret")
+		repo, err := p.store.FindRepo("https://git.example.com/group/app")
+		must(t, err)
+		_, err = p.store.SetBranchFilter(repo.ID, d.ID, filter)
+		must(t, err)
+	}
+	p.gitlab(t, "Pipeline Hook", `{"object_kind":"pipeline",`+glProject+`,"object_attributes":{"id":31,"iid":3,"ref":"feature","tag":false,`+
+		`"status":"running","stages":["test"],"created_at":"2026-12-24 10:00:00 UTC"},"builds":[`+glBuild(1, "unit", "running", 1, 0)+`]}`)
+	p.drain(time.Minute)
+	p.gitlab(t, "Job Hook", `{"object_kind":"build","ref":"refs/merge-requests/4/head","tag":false,"build_id":1,"build_name":"unit","build_stage":"test",`+
+		`"build_status":"success","pipeline_id":31,"build_created_at":"2026-12-24T10:01:00Z","build_started_at":"2026-12-24T10:01:00Z",`+glProject+`}`)
+	p.drain(time.Minute)
+	p.last(t, 1, 1)
+	if got := fmt.Sprint(p.sent[0]["chat_id"]); got != "200" {
+		t.Errorf("sent to chat %s, want the one that follows feature", got)
 	}
 }
