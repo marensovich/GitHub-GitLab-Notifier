@@ -192,15 +192,19 @@ const (
 	MsgReleasePrerelease = "release_prerelease"
 
 	// CI/CD
-	MsgCISuccess    = "ci_success"
-	MsgCIFailed     = "ci_failed"
-	MsgCICancelled  = "ci_cancelled"
-	MsgCIQueued     = "ci_queued"
-	MsgCIRunning    = "ci_running"
-	MsgCISkipped    = "ci_skipped"
-	MsgCICompleted  = "ci_completed"
-	MsgCIJobs       = "ci_jobs"
-	MsgBtnFailedJob = "btn_failed_job"
+	MsgCISuccess        = "ci_success"
+	MsgCIFailed         = "ci_failed"
+	MsgCICancelled      = "ci_cancelled"
+	MsgCIQueued         = "ci_queued"
+	MsgCIRunning        = "ci_running"
+	MsgCISkipped        = "ci_skipped"
+	MsgCICompleted      = "ci_completed"
+	MsgCIJobs           = "ci_jobs"
+	MsgCIManual         = "ci_manual"
+	MsgCIAllowedFailure = "ci_allowed_failure"
+	MsgPipelineFailed   = "pipeline_failed"
+	MsgPipelineFixed    = "pipeline_fixed"
+	MsgBtnFailedJob     = "btn_failed_job"
 
 	// Notification layout: field labels, sections and buttons
 	MsgPingNote       = "ping_note"

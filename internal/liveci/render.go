@@ -20,6 +20,9 @@ func failed(conclusion string) bool {
 }
 
 func status(status, conclusion string) (string, notify.Style) {
+	if status == "manual" {
+		return i18n.MsgCIManual, notify.StyleDefault
+	}
 	if status != "completed" {
 		if status == "in_progress" {
 			return i18n.MsgCIRunning, notify.StylePrimary
@@ -59,7 +62,7 @@ func Render(lang i18n.Lang, key string, s State) notify.Notification {
 	viewStatus := r.Status
 	if viewStatus != "completed" {
 		for _, j := range jobs {
-			if stage(j.Status) >= 2 {
+			if j.Status == "in_progress" || stage(j.Status) > 2 && viewStatus != "manual" {
 				viewStatus = "in_progress"
 				break
 			}
@@ -88,7 +91,11 @@ func Render(lang i18n.Lang, key string, s State) notify.Notification {
 			if len(sha) > 7 {
 				sha = sha[:7]
 			}
-			parts = append(parts, notify.T(" · "), notify.L(sha, r.RepoURL+"/commit/"+r.SHA))
+			commitURL := r.CommitURL
+			if commitURL == "" {
+				commitURL = r.RepoURL + "/commit/" + r.SHA
+			}
+			parts = append(parts, notify.T(" · "), notify.L(sha, commitURL))
 		}
 		field(i18n.MsgFieldBranch, parts...)
 	}
@@ -98,7 +105,9 @@ func Render(lang i18n.Lang, key string, s State) notify.Notification {
 		}
 		field(i18n.MsgFieldCommit, notify.T(msg))
 	}
-	if r.Status == "completed" && !r.Started.IsZero() && r.Updated.After(r.Started) {
+	if r.Status == "completed" && r.Duration > 0 {
+		field(i18n.MsgFieldDuration, notify.T(duration(time.Duration(r.Duration)*time.Second)))
+	} else if r.Status == "completed" && !r.Started.IsZero() && r.Updated.After(r.Started) {
 		field(i18n.MsgFieldDuration, notify.T(duration(r.Updated.Sub(r.Started))))
 	}
 	if len(jobs) > 0 {
@@ -109,8 +118,11 @@ func Render(lang i18n.Lang, key string, s State) notify.Notification {
 			if j.Status == "completed" && !j.Started.IsZero() && j.Completed.After(j.Started) {
 				parts = append(parts, notify.T(" · "+duration(j.Completed.Sub(j.Started))))
 			}
+			if failed(j.Conclusion) && j.AllowFailure {
+				parts = append(parts, notify.T(i18n.T(lang, i18n.MsgCIAllowedFailure)))
+			}
 			section.Items = append(section.Items, parts)
-			if failed(j.Conclusion) && len(n.Buttons) == 1 {
+			if failed(j.Conclusion) && !j.AllowFailure && len(n.Buttons) == 1 {
 				n.Buttons = append(n.Buttons, notify.Button{Label: i18n.T(lang, i18n.MsgBtnFailedJob), URL: j.URL, Style: notify.StyleDanger})
 			}
 		}
