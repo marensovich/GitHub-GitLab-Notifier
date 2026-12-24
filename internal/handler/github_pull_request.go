@@ -10,12 +10,15 @@ import (
 
 // GitHubPullRequest is the pull_request object of GitHub payloads.
 type GitHubPullRequest struct {
-	Number       int        `json:"number"`
-	Title        string     `json:"title"`
-	Body         string     `json:"body"`
-	HTMLURL      string     `json:"html_url"`
-	Draft        bool       `json:"draft"`
-	Merged       bool       `json:"merged"`
+	Number  int    `json:"number"`
+	Title   string `json:"title"`
+	Body    string `json:"body"`
+	HTMLURL string `json:"html_url"`
+	Draft   bool   `json:"draft"`
+	Merged  bool   `json:"merged"`
+	// MergedAt and State are also present where merged is not (reviews).
+	MergedAt     Timestamp  `json:"merged_at"`
+	State        string     `json:"state"`
 	User         GitHubUser `json:"user"`
 	Additions    int        `json:"additions"`
 	Deletions    int        `json:"deletions"`

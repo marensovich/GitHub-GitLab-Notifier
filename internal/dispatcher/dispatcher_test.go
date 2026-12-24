@@ -75,3 +75,17 @@ func TestDispatchPersonalOnly(t *testing.T) {
 		t.Errorf("skip marked personal: %+v", res)
 	}
 }
+
+func TestDispatchCard(t *testing.T) {
+	d := NewDispatcher(i18n.EN, false)
+	res := d.Dispatch(i18n.EN, platform.GitHub, "pull_request", []byte(`{"action":"synchronize",
+		"pull_request":{"number":1,"title":"x"},"repository":{"full_name":"octo/hello","html_url":"https://github.com/octo/hello"}}`))
+	if !res.Skip || res.Card == nil || !res.Card.UpdateOnly {
+		t.Errorf("synchronize: %+v", res)
+	}
+	res = d.Dispatch(i18n.EN, platform.GitHub, "star",
+		[]byte(`{"action":"created","repository":{"full_name":"octo/hello","html_url":"https://github.com/octo/hello"}}`))
+	if res.Card != nil {
+		t.Errorf("star has a card: %+v", res.Card)
+	}
+}

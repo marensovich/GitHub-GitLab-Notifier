@@ -219,3 +219,16 @@ func TestMergeNotificationKeepsDeliveryContext(t *testing.T) {
 		t.Errorf("merged %+v %v", n, err)
 	}
 }
+
+func TestMergeResetWithdrawsEarlierReviews(t *testing.T) {
+	reset := pr(Open, t2)
+	reset.Reset = true
+	stored := reduce(review("anna", Approved, t1), review("oleg", Approved, t2))
+	got := reduce(stored, reset)
+	if got.Reviews["anna"].Decision != Withdrawn || got.Reviews["oleg"].Decision != Withdrawn {
+		t.Errorf("reviews kept after a reset: %+v", got.Reviews)
+	}
+	if got = reduce(got, review("anna", Approved, t2)); got.Reviews["anna"].Decision != Approved || got.Reset {
+		t.Errorf("approval after the reset is lost: %+v", got)
+	}
+}

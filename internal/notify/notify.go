@@ -79,7 +79,9 @@ type Notification struct {
 	State map[string]json.RawMessage `json:",omitempty"`
 	// Final bypasses the quiet window for the terminal snapshot of a whole
 	// workflow/pipeline, not the completion of an individual job.
-	Final          bool `json:",omitempty"`
+	Final bool `json:",omitempty"`
+	// Compact renders one line (heading, item, actor) and the quote.
+	Compact        bool `json:",omitempty"`
 	Emoji, Heading string
 	// Item is the thing the event is about ("#12 Add dark mode"); may be empty.
 	Item     Link

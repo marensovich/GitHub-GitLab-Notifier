@@ -64,6 +64,9 @@ type Review struct {
 type State struct {
 	PR      PR
 	Reviews map[string]Review
+	// Reset marks an event that withdraws every review given until now, such
+	// as GitLab dropping approvals after a push.
+	Reset bool `json:",omitempty"`
 }
 
 func Has(n notify.Notification) bool { return len(n.State[StateKey]) != 0 }
@@ -92,7 +95,15 @@ func Merge(stored, incoming State) State {
 			}
 		}
 	}
-	return State{PR: pr, Reviews: reviews}
+	if incoming.Reset {
+		for login, r := range reviews {
+			if !r.At.After(incoming.PR.Updated) {
+				r.Decision, r.At = Withdrawn, incoming.PR.Updated
+				reviews[login] = r
+			}
+		}
+	}
+	return State{PR: pr, Reviews: reviews, Reset: incoming.Reset}
 }
 
 func storedWins(stored, incoming PR) bool {
