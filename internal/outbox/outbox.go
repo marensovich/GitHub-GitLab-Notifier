@@ -50,6 +50,14 @@ type Payload struct {
 	// Member is set on a DM about a private repository: it is sent only
 	// while the person is in a chat subscribed to the repository.
 	Member *MemberCheck `json:",omitempty"`
+	// UpdateOnly rows edit their keyed message but never post one.
+	UpdateOnly bool `json:",omitempty"`
+	// ReplyKey makes the row a reply to the chat's message with that key.
+	// It is not sent when that message was posted with the event on it.
+	ReplyKey string `json:",omitempty"`
+	// QueuedAt is when the event was queued, in whole milliseconds; set by
+	// EnqueueDelivery on the rows that take part in replies.
+	QueuedAt time.Time `json:",omitzero"`
 }
 
 // MemberCheck names the repository and the messenger user of a DM.
@@ -270,9 +278,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		}
 		if !member {
 			log.Printf("🔒 %s: user %s is in no chat of repository %d, DM not sent", name, p.Member.UserID, p.Member.RepoID)
-			if err := o.store.MarkDone(it.ID); err != nil {
-				log.Printf("❌ outbox: %v", err)
-			}
+			o.skip(it)
 			return
 		}
 	}
@@ -282,7 +288,26 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		o.retry(name, it, err)
 		return
 	}
-	if _, ok := o.editorFor(m, to, previous); ok && m.Caps().PerChatRate > 0 {
+	if p.ReplyKey != "" {
+		card, err := o.store.MessageFor(d.ID, p.ReplyKey)
+		if err != nil {
+			o.retry(name, it, err)
+			return
+		}
+		if card != nil && !card.CreatedAt.Before(p.QueuedAt) {
+			o.skip(it) // the card is new and already tells about the event
+			return
+		}
+		if card != nil && card.ChatID == to.ChatID && card.ThreadID == to.ThreadID {
+			to.ReplyTo = card.MessageID
+		}
+	}
+	_, editable := o.editorFor(m, to, previous)
+	if p.UpdateOnly && !editable {
+		o.skip(it)
+		return
+	}
+	if editable && m.Caps().PerChatRate > 0 {
 		updated, err := o.store.LatestMessageUpdate(d.ID)
 		if err != nil {
 			o.retry(name, it, err)
@@ -298,7 +323,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			return
 		}
 	}
-	edited := false
+	edited, skipped := false, false
 	deliver := func(to messenger.Target) ([]notify.Attempt, error) {
 		edited = false
 		if editor, ok := o.editorFor(m, to, previous); ok {
@@ -308,8 +333,16 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 				return atts, err
 			}
 			edited = false
+			if p.UpdateOnly {
+				skipped = true
+				return atts, nil
+			}
 			sent, sendErr := m.Send(ctx, to, p.Look, p.Lang, p.N)
 			return append(atts, sent...), sendErr
+		}
+		if p.UpdateOnly {
+			skipped = true
+			return nil, nil
 		}
 		return m.Send(ctx, to, p.Look, p.Lang, p.N)
 	}
@@ -324,7 +357,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		if err := o.store.ClearOutboxThread(it.ID); err != nil {
 			log.Printf("❌ outbox: %v", err)
 		}
-		to.ThreadID = ""
+		to.ThreadID, to.ReplyTo = "", ""
 		attempts, err = deliver(to)
 		o.count(name, attempts)
 	}
@@ -344,7 +377,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			if err := o.store.SetOutboxThread(it.ID, id); err != nil {
 				log.Printf("❌ outbox: %v", err)
 			}
-			to.ThreadID = id
+			to.ThreadID, to.ReplyTo = id, ""
 			attempts, err = deliver(to)
 			o.count(name, attempts)
 		}
@@ -352,6 +385,10 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 
 	switch messenger.Classify(err) {
 	case messenger.ClassOK:
+		if skipped {
+			o.skip(it)
+			return
+		}
 		if err := o.completeMessage(it, to, p, previous, edited, attempts); err != nil {
 			o.retry(name, it, err)
 			return
@@ -396,6 +433,13 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		o.dead(it, err.Error())
 	default:
 		o.retry(name, it, err)
+	}
+}
+
+// skip finishes a row that has nothing to send.
+func (o *Outbox) skip(it *storage.OutboxItem) {
+	if err := o.store.MarkDone(it.ID); err != nil {
+		log.Printf("❌ outbox: %v", err)
 	}
 }
 

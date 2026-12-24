@@ -5,9 +5,19 @@ import (
 	"time"
 
 	"GitHub-GitLab-Notifier/internal/liveci"
+	"GitHub-GitLab-Notifier/internal/livepr"
 	"GitHub-GitLab-Notifier/internal/messenger"
+	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/storage"
 )
+
+// prStateKeep is how long the state of a pull request is stored after its
+// last event; reviews and change counts are lost with it.
+const prStateKeep = 90 * 24 * time.Hour
+
+// aggregated reports whether n is a snapshot of a state that is reduced
+// event by event in the store.
+func aggregated(n notify.Notification) bool { return liveci.Has(n) || livepr.Has(n) }
 
 // SetEditDebounce configures the quiet window and maximum postponement of
 // pending edits. Call before Run. A zero window disables waiting, not merging.
@@ -19,6 +29,7 @@ func (o *Outbox) SetEditDebounce(window, maxDelay time.Duration) {
 // them atomically with the webhook journal entry. First sends are immediate.
 func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem) (int64, error) {
 	prepared := append([]storage.OutboxItem(nil), items...)
+	queuedAt := o.clock().UTC().Truncate(time.Millisecond)
 	for i := range prepared {
 		it := &prepared[i]
 		it.Update = nil
@@ -27,6 +38,14 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 		if err := json.Unmarshal(it.Payload, &p); err != nil {
 			return 0, err
 		}
+		if livepr.Has(p.N) || p.ReplyKey != "" {
+			p.QueuedAt = queuedAt
+			payload, err := json.Marshal(p)
+			if err != nil {
+				return 0, err
+			}
+			it.Payload = payload
+		}
 		if p.N.Key == "" {
 			continue
 		}
@@ -34,8 +53,11 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 		if err != nil {
 			return 0, err
 		}
-		if liveci.Has(p.N) {
+		if aggregated(p.N) {
 			it.Aggregate = &storage.PendingUpdate{Key: p.N.Key, Scope: string(scope)}
+			if livepr.Has(p.N) {
+				it.Aggregate.Keep = prStateKeep
+			}
 		}
 		if o.editMaxAge <= 0 {
 			continue
@@ -63,6 +85,7 @@ func (o *Outbox) editSchedule() storage.EditSchedule {
 	return storage.EditSchedule{
 		Now:      o.clock,
 		Debounce: o.editDebounce, MaxDelay: o.editMaxDelay, MaxAge: o.editMaxAge, Merge: mergePayloads,
+		Reduce: reducePayloads,
 		IsFinal: func(payload []byte) (bool, error) {
 			var p Payload
 			err := json.Unmarshal(payload, &p)
@@ -71,13 +94,33 @@ func (o *Outbox) editSchedule() storage.EditSchedule {
 	}
 }
 
+// mergePayloads joins two rows of which neither was sent.
 func mergePayloads(previous, current []byte) ([]byte, error) {
+	return joinPayloads(previous, current, func(old, latest bool) bool { return old && latest })
+}
+
+// reducePayloads applies an event to its stored state. Whether an earlier
+// event was allowed to post says nothing about this one.
+func reducePayloads(state, event []byte) ([]byte, error) {
+	return joinPayloads(state, event, func(_, latest bool) bool { return latest })
+}
+
+func joinPayloads(previous, current []byte, updateOnly func(old, latest bool) bool) ([]byte, error) {
 	var old, latest Payload
 	if err := json.Unmarshal(previous, &old); err != nil {
 		return nil, err
 	}
 	if err := json.Unmarshal(current, &latest); err != nil {
 		return nil, err
+	}
+	latest.UpdateOnly = updateOnly(old.UpdateOnly, latest.UpdateOnly)
+	if livepr.Has(old.N) && livepr.Has(latest.N) {
+		n, err := livepr.MergeNotification(old.N, latest.N, latest.Lang)
+		if err != nil {
+			return nil, err
+		}
+		latest.N = n
+		return json.Marshal(latest)
 	}
 	if liveci.Has(old.N) && liveci.Has(latest.N) {
 		n, err := liveci.MergeNotification(old.N, latest.N, latest.Lang)

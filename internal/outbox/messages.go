@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/storage"
@@ -29,9 +28,9 @@ func (o *Outbox) previousMessage(destID int64, p *Payload) (*storage.Message, er
 	if err != nil || m == nil {
 		return m, err
 	}
-	// CI snapshots have already been reduced atomically at enqueue time. A
+	// CI and pull request snapshots have already been reduced atomically at enqueue time. A
 	// remote reference may hold an older snapshot or a different private scope.
-	if liveci.Has(p.N) {
+	if aggregated(p.N) {
 		return m, nil
 	}
 	var state map[string]json.RawMessage
@@ -70,6 +69,11 @@ func (o *Outbox) completeMessage(it *storage.OutboxItem, to messenger.Target, p 
 	}
 	now := o.clock()
 	created := now
+	if !p.QueuedAt.IsZero() {
+		// The newest event the message shows: replies to later events, such as
+		// one that arrived during the send, are still due.
+		created = p.QueuedAt
+	}
 	if edited && previous != nil {
 		created = previous.CreatedAt
 	}
