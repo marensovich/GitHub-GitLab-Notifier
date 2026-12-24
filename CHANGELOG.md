@@ -6,6 +6,29 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-24
+
+Pull and merge requests become live cards: one message per request that is updated in place, with a short reply
+when something important happens.
+
+### Upgrading from 2.0
+
+- Back up the database (`notifier db backup <path>`); it is migrated on first start. No configuration changes.
+- On GitHub, enable both **Pull requests** and **Pull request reviews** in the webhook.
+- For an existing systemd installation:
+
+  ```bash
+  curl -fsSL https://github.com/marensovich/GitHub-GitLab-Notifier/releases/download/v2.1.0/install.sh -o install-2.1.0.sh
+  sudo bash install-2.1.0.sh update --version v2.1.0
+  ```
+- Docker image: `ghcr.io/marensovich/github-gitlab-notifier:2.1.0` (also published as `:2.1` and `:latest`).
+
+### Validation and scope
+
+- Cards are covered by unit tests and by end-to-end tests against a local Telegram Bot API server. They have not
+  been tested in a live Telegram, Discord or MAX chat.
+- GitLab has no "changes requested" on cards, and live GitLab CI jobs are not part of this release.
+
 ### Added
 
 - Pull and merge request cards in Telegram, Discord and MAX: one message per request shows its status, branches,
@@ -426,7 +449,8 @@ FreeBSD (amd64, arm64).
 - Wrong IP from VPN in `/connect` output
 - HTML parsing error in `/help` (unsupported `<url>` tag)
 
-[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0
 [2.0.0-rc.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0-rc.1
 [1.1.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.0...v1.1.1
