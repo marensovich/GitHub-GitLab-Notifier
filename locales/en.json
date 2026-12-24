@@ -144,6 +144,7 @@
   "ci_allowed_failure": " (allowed to fail)",
   "pipeline_failed": "❌ Pipeline failed",
   "pipeline_fixed": "✅ Pipeline fixed",
+  "workflow_failed": "❌ Workflow failed",
   "btn_failed_job": "Failed job",
   "webhook_unauthorized": "⛔ Rejected webhook with invalid or missing secret | platform=%s | event=%s | repo=%s",
   "shutting_down": "🛑 Shutting down...",

@@ -15,13 +15,9 @@ import (
 // last event; reviews and change counts are lost with it.
 const prStateKeep = 90 * 24 * time.Hour
 
-// aggregated reports whether n is a snapshot of a state that is reduced
-// event by event in the store.
+// aggregated reports whether n is a pull request card or a CI run: a snapshot of
+// a state that is reduced event by event in the store. Later events reply to it.
 func aggregated(n notify.Notification) bool { return liveci.Has(n) || livepr.Has(n) }
-
-// repliedTo reports whether n is a message that later events reply to: a pull
-// request card or a GitLab pipeline.
-func repliedTo(n notify.Notification) bool { return livepr.Has(n) || liveci.Restarts(n) }
 
 // newResult is the condition of a row with OnNewResult.
 func newResult(before, after []byte) (bool, error) {
@@ -76,7 +72,7 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 		if err != nil {
 			return 0, err
 		}
-		if repliedTo(p.N) || p.ReplyKey != "" {
+		if aggregated(p.N) || p.ReplyKey != "" {
 			p.QueuedAt = queuedAt
 			if liveci.Restarts(p.N) && !p.N.Final && !canEdit {
 				p.UpdateOnly = true // progress is shown only by editing
@@ -195,9 +191,7 @@ func (o *Outbox) refreshPayload(payload []byte, state func(key, scope string) ([
 	if !card && p.ReplyKey == "" {
 		return payload, nil
 	}
-	if !card || repliedTo(p.N) {
-		p.QueuedAt = o.clock().UTC().Truncate(time.Millisecond)
-	}
+	p.QueuedAt = o.clock().UTC().Truncate(time.Millisecond)
 	if card {
 		scope, err := json.Marshal(p.Member)
 		if err != nil {

@@ -221,6 +221,7 @@ const (
 	MsgCIAllowedFailure = "ci_allowed_failure"
 	MsgPipelineFailed   = "pipeline_failed"
 	MsgPipelineFixed    = "pipeline_fixed"
+	MsgWorkflowFailed   = "workflow_failed"
 	MsgBtnFailedJob     = "btn_failed_job"
 
 	// Notification layout: field labels, sections and buttons

@@ -37,7 +37,7 @@ func TestSharedWebhookRedeliveryRetriesLatestSnapshot(t *testing.T) {
 	}
 	for i := 0; i < 3; i++ {
 		if i == 2 {
-			run["conclusion"] = "failure"
+			run["conclusion"] = "cancelled" // a failure would also queue a reply
 			run["updated_at"] = "2026-10-30T10:03:00Z"
 		}
 		body, err := json.Marshal(payload)
@@ -67,7 +67,7 @@ func TestSharedWebhookRedeliveryRetriesLatestSnapshot(t *testing.T) {
 		t.Fatal("redelivery did not requeue the shared snapshot")
 	}
 	e.o.Drain(context.Background())
-	if sent := e.m.SentList(); len(sent) != 1 || sent[0].N.Heading != i18n.T(i18n.EN, i18n.MsgCIFailed) {
+	if sent := e.m.SentList(); len(sent) != 1 || sent[0].N.Heading != i18n.T(i18n.EN, i18n.MsgCICancelled) {
 		t.Fatalf("redelivery replayed obsolete content: %+v", sent)
 	}
 	for i := 0; i < 3; i++ {

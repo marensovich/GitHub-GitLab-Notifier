@@ -144,6 +144,7 @@
   "ci_allowed_failure": " (может падать)",
   "pipeline_failed": "❌ Пайплайн упал",
   "pipeline_fixed": "✅ Пайплайн починен",
+  "workflow_failed": "❌ Workflow упал",
   "btn_failed_job": "Упавшая задача",
   "webhook_unauthorized": "⛔ Отклонён вебхук с неверным или отсутствующим секретом | platform=%s | event=%s | repo=%s",
   "shutting_down": "🛑 Остановка...",

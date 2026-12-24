@@ -107,7 +107,7 @@ func TestLiveCIFourJobsUpdateOneTelegramMessage(t *testing.T) {
 	drain(time.Second)
 	mu.Lock()
 	defer mu.Unlock()
-	if len(sent) != 2 || len(edited) != 4 {
+	if len(sent) != 3 || len(edited) != 4 {
 		t.Fatalf("sends=%d edits=%d: %+v", len(sent), len(edited), edited)
 	}
 	for _, edit := range edited {
@@ -131,7 +131,10 @@ func TestLiveCIFourJobsUpdateOneTelegramMessage(t *testing.T) {
 	if !strings.Contains(string(markup), "Failed job") || !strings.Contains(string(markup), "/job/2") {
 		t.Fatalf("missing failed-job button: %s", markup)
 	}
-	if strings.Contains(fmt.Sprint(sent[1]["text"]), "job-1") {
+	if !strings.Contains(fmt.Sprint(sent[1]["text"]), "Workflow failed") {
+		t.Fatalf("missing reply about the failure: %v", sent[1]["text"])
+	}
+	if strings.Contains(fmt.Sprint(sent[2]["text"]), "job-1") {
 		t.Fatal("rerun retained old jobs")
 	}
 }

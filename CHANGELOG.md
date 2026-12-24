@@ -6,6 +6,15 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A short reply when a GitHub Actions run fails, times out or cannot start: messengers do not notify about the edit
+  of the live message. Each attempt of a run is announced once.
+
+### Changed
+
+- The live message of a GitHub Actions run is edited where it was posted, even if the chat's topic has changed.
+
 ### Fixed
 
 - `/connect` and `/webhook` name `server.public_url` of `config.yaml` when the bot's address is not set. They used to
