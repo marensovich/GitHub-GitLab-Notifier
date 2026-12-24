@@ -36,7 +36,7 @@ The bot can do that itself when it is given a token once.
 
 ## Plan
 
-- [ ] `internal/webhooks`: `Client.Ensure` for GitHub and GitLab.
-- [ ] Hide `/webhook` arguments in the logs of every messenger.
-- [ ] `/webhook`, the hint in `/connect`, Discord options, both locales.
-- [ ] README, ARCHITECTURE, CHANGELOG; the full suite; review of the diff.
+- [x] `internal/webhooks`: `Client.Ensure` for GitHub and GitLab.
+- [x] Hide `/webhook` arguments in the logs of every messenger.
+- [x] `/webhook`, the hint in `/connect`, Discord options, both locales.
+- [x] README, ARCHITECTURE, CHANGELOG; the full suite; review of the diff.

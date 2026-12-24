@@ -153,7 +153,7 @@ Each run attempt updates one message with job statuses, durations and a link to 
 Job state is saved with the webhook before sending, so failed sends and restarts do not lose it;
 late events cannot move a completed run or job back to queued/running. A rerun creates a new
 message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
-Automatic webhook registration is tracked separately (NTF-71).
+The bot can [create the webhook itself](#5-add-the-webhook) with all the events it needs.
 
 ### GitLab (`X-Gitlab-Event`)
 
@@ -257,6 +257,24 @@ clients show it as an unsupported message. If your chat reads notifications ther
 `messengers.telegram.rich_messages: false` sends every chat the classic look.
 
 ### 5. Add the webhook
+
+**Let the bot do it.** Send this to the bot in a **private chat** (in Discord the slash command works on the server too):
+
+```
+/webhook https://github.com/your-username/your-repo <token>
+```
+
+| Platform | Token |
+|:---------|:------|
+| GitHub   | [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repository with **Webhooks: Read and write** (classic: `admin:repo_hook`) |
+| GitLab   | personal token of a Maintainer or a project access token with the Maintainer role, scope `api` |
+
+The token is used for this setup only and is not stored; the bot deletes your message and you can revoke the token
+afterwards. If the repository already has a webhook with the bot's address, it is updated: the secret is set and
+missing events are switched on. Confidential GitLab issues and comments stay off in a new webhook. The token is sent
+over HTTPS only, so a GitLab server without HTTPS needs the manual way.
+
+**Or by hand.**
 
 **GitHub:** repository → **Settings** → **Webhooks** → **Add webhook**
 
@@ -504,6 +522,7 @@ Pre-built binaries for Linux, macOS, Windows and FreeBSD are attached to every
 | `/help`               | List of commands                                                  |
 | `/configure`          | Set up topics (forums) and the message look with buttons; run again to change |
 | `/connect <url>`      | Connect a repository: returns webhook URL, secret and instructions |
+| `/webhook <url> <token>` | Create or update the webhook of a connected repository, [in a private chat](#5-add-the-webhook) |
 | `/disconnect <url>`   | Disconnect a repository from this chat                            |
 | `/branches <url> [branches]` | Limit a repository to some branches in this chat, see [Branch filters](#branch-filters) |
 | `/status`             | Chat settings, topics, connected repositories, version            |
@@ -793,6 +812,7 @@ proxies everything).
 ├── internal/
 │   ├── config/                # config.yaml loading, ${VAR} expansion, 1.x .env conversion
 │   ├── commands/              # chat commands and buttons, the same for every messenger
+│   ├── webhooks/              # creates repository webhooks for /webhook
 │   ├── branches/              # branch filters of subscriptions
 │   ├── dispatcher/            # routes an event to its handler
 │   ├── handler/               # one handler per GitHub/GitLab event → notify.Notification

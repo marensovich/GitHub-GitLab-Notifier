@@ -35,6 +35,7 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 | `internal/messenger/{telegram,discord,max}` | Rendering, sending, receiving updates, permissions and health for one messenger |
 | `internal/commands` | Every chat command and button, written once against `messenger.Messenger` |
 | `internal/branches` | Branch filters of subscriptions: patterns and the branch an event is about |
+| `internal/webhooks` | Creates or updates a repository's webhook through the GitHub or GitLab API for `/webhook` |
 | `internal/personal` | Who an event concerns (reviewers, assignees, mentions, pipeline author) and the `/link` token check |
 | `storage` | SQLite access and the numbered migrations in `storage/migrations` |
 | `internal/web` | The read-only panel |

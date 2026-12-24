@@ -22,6 +22,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 - `/branches <url> main release/*` limits a repository to some branches in one chat: pushes, CI and pull/merge requests
   (by target branch). `/branches <url> all` removes the filter, and `/status` shows it.
+- `/webhook <url> <token>` in a private chat creates the webhook of a connected repository, or updates the one with the
+  bot's address. The token is used once and is not stored.
 
 ### Changed
 
