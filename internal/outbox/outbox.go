@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"GitHub-GitLab-Notifier/internal/i18n"
-	"GitHub-GitLab-Notifier/internal/livepr"
+	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/metrics"
 	"GitHub-GitLab-Notifier/internal/notify"
@@ -56,6 +56,9 @@ type Payload struct {
 	// ReplyKey makes the row a reply to the chat's message with that key.
 	// It is not sent when that message was posted with the event on it.
 	ReplyKey string `json:",omitempty"`
+	// OnNewResult queues the reply only when the event gave the pipeline of
+	// the message a new result; it must follow the message's row.
+	OnNewResult bool `json:",omitempty"`
 	// QueuedAt is when the event was queued, in whole milliseconds; set by
 	// EnqueueDelivery on the rows that take part in replies.
 	QueuedAt time.Time `json:",omitzero"`
@@ -292,6 +295,10 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		o.retry(name, it, err)
 		return
 	}
+	if liveci.Partial(p.N) {
+		o.skip(it) // nothing but jobs is known: not enough for a message
+		return
+	}
 	if p.ReplyKey != "" {
 		card, err := o.store.MessageFor(d.ID, p.ReplyKey)
 		if err != nil {
@@ -306,11 +313,11 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			to.ThreadID, to.ReplyTo = card.ThreadID, card.MessageID
 		}
 	}
-	// at is where the message is after delivery. A pull request card is edited
+	// at is where the message is after delivery. A message with replies is edited
 	// where it was posted, whatever thread the chat uses for such events now.
 	at := to
 	editAt := func(to messenger.Target) messenger.Target {
-		if livepr.Has(p.N) && previous != nil {
+		if repliedTo(p.N) && previous != nil {
 			to.ThreadID = previous.ThreadID
 		}
 		return to
@@ -342,7 +349,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		if editor, ok := o.editorFor(m, editAt(to), previous); ok {
 			edited, at = true, editAt(to)
 			atts, err := editor.EditNotification(ctx, at, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
-			if livepr.Has(p.N) && messenger.Classify(err) == messenger.ClassThreadNotFound {
+			if repliedTo(p.N) && messenger.Classify(err) == messenger.ClassThreadNotFound {
 				err = messenger.ErrMessageNotFound // the card went with its thread
 			}
 			if !errors.Is(err, messenger.ErrMessageNotFound) {

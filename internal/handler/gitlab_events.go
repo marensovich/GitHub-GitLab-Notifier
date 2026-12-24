@@ -292,7 +292,18 @@ type GitLabPipelineDto struct {
 		URL        string    `json:"url"`
 		CreatedAt  Timestamp `json:"created_at"`
 		FinishedAt Timestamp `json:"finished_at"`
+		Stages     []string  `json:"stages"`
 	} `json:"object_attributes"`
+	Builds []struct {
+		ID           int64     `json:"id"`
+		Stage        string    `json:"stage"`
+		Name         string    `json:"name"`
+		Status       string    `json:"status"`
+		CreatedAt    Timestamp `json:"created_at"`
+		StartedAt    Timestamp `json:"started_at"`
+		FinishedAt   Timestamp `json:"finished_at"`
+		AllowFailure bool      `json:"allow_failure"`
+	} `json:"builds"`
 	Commit *struct {
 		ID      string `json:"id"`
 		Message string `json:"message"`
@@ -300,8 +311,24 @@ type GitLabPipelineDto struct {
 	} `json:"commit"`
 }
 
-// GitLabPipelineHandler reports finished pipelines (success, failed, canceled).
-// Pipelines in progress (created, pending, running, manual, skipped) are ignored.
+// number is the pipeline's number in its project.
+func (dto *GitLabPipelineDto) number() int {
+	if dto.ObjectAttributes.IID != 0 {
+		return dto.ObjectAttributes.IID
+	}
+	return dto.ObjectAttributes.ID
+}
+
+func (dto *GitLabPipelineDto) url() string {
+	p := dto.ObjectAttributes
+	if p.URL == "" && dto.Project.WebURL != "" {
+		return fmt.Sprintf("%s/-/pipelines/%d", dto.Project.WebURL, p.ID)
+	}
+	return p.URL
+}
+
+// GitLabPipelineHandler shows a pipeline in chats as a live message, see Card.
+// Handle feeds personal messages and knows only finished pipelines.
 type GitLabPipelineHandler struct{}
 
 func (h *GitLabPipelineHandler) GetEventType() platform.EventType {
@@ -320,23 +347,14 @@ func (h *GitLabPipelineHandler) Handle(lang i18n.Lang, payload []byte) (notify.N
 		return notify.Notification{}, ErrSkip
 	}
 
-	number := p.IID
-	if number == 0 {
-		number = p.ID
-	}
-	pipelineURL := p.URL
-	if pipelineURL == "" && dto.Project.WebURL != "" {
-		pipelineURL = fmt.Sprintf("%s/-/pipelines/%d", dto.Project.WebURL, p.ID)
-	}
-
 	v := ciView{
 		Heading:  i18n.T(lang, headingKey),
 		Style:    style,
 		Repo:     dto.Project.PathWithNamespace,
 		RepoURL:  dto.Project.WebURL,
 		Name:     firstNonEmpty(p.Name, "Pipeline"),
-		Number:   number,
-		URL:      pipelineURL,
+		Number:   dto.number(),
+		URL:      dto.url(),
 		Branch:   p.Ref,
 		SHA:      p.SHA,
 		Actor:    dto.User.Username,

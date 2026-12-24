@@ -34,6 +34,8 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 | `internal/messenger` | The adapter interface (`Messenger`, `Caps`, `Command`, `Press`, `Reply`) and the error classes every adapter maps its errors to |
 | `internal/messenger/{telegram,discord,max}` | Rendering, sending, receiving updates, permissions and health for one messenger |
 | `internal/commands` | Every chat command and button, written once against `messenger.Messenger` |
+| `internal/branches` | Branch filters of subscriptions: patterns and the branch an event is about |
+| `internal/webhooks` | Creates or updates a repository's webhook through the GitHub or GitLab API for `/webhook` |
 | `internal/personal` | Who an event concerns (reviewers, assignees, mentions, pipeline author) and the `/link` token check |
 | `storage` | SQLite access and the numbered migrations in `storage/migrations` |
 | `internal/web` | The read-only panel |
@@ -48,6 +50,7 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 - **Thread** and **route** (`threads`, `routes`): a topic (Telegram) or forum post (Discord) of a destination,
   and which event category goes to which thread.
 - **Subscription** (`subscriptions`): a repository posts to a destination. One repository can have many.
+  `branches` limits it to some branches; `internal/branches` finds the branch of an event, and events without one pass.
 - **Outbox item** (`outbox`): one message for one destination: the notification with its look and language, the
   thread it should go to, the attempt count, the next attempt time, the last error and the state (`pending`,
   `sending`, `done`, `dead`).
@@ -91,8 +94,21 @@ consume a send token or count as failed API calls.
 An in-flight row is immutable. New arrivals form one pending successor; when a request fails, its successor
 is merged back into the retry with all delivery links, state and the retry floor intact. Claiming rechecks
 the due time atomically, so a worker cannot claim a snapshot whose quiet window was extended after selection.
-Scheduling and delivery links survive restarts. Completed CI events are final; intermediate CI events and
-job aggregation are added separately by NTF-21/22.
+Scheduling and delivery links survive restarts. Completed CI events are final.
+
+### Live CI
+
+`internal/liveci` builds the message of a GitHub run attempt or a GitLab pipeline from a state stored in
+`notification_states`; each event is merged into it in the transaction that queues the event.
+
+- A GitHub attempt never runs again, so completed runs and jobs never go back. A GitLab pipeline keeps its ID when a
+  job is retried. Its states have `Restarts` set: the later event wins, and a job that started after the end of the
+  pipeline runs it again. Times are cut to whole seconds, because GitLab versions differ in precision.
+- `GitLabJobHandler` returns update-only cards. Until a pipeline event arrives the state is `Partial` and nothing is
+  sent, not even an edit.
+- `Payload.OnNewResult` marks the reply about a result. `storage.OutboxItem.If` decides on it from the state before
+  and after the event, so repeated and late events queue no reply.
+- Pipeline messages follow the rules of `Payload.ReplyKey` and threads described for pull request cards below.
 
 ### Pull request cards
 

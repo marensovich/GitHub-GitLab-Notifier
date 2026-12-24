@@ -1,7 +1,7 @@
 # GitHub-GitLab Notifier
 
 [![CI](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml/badge.svg)](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml)
-[![Release v2.1.0](https://img.shields.io/badge/release-v2.1.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.1.0)
+[![Release v2.2.0](https://img.shields.io/badge/release-v2.2.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.2.0)
 [![Docker](https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64%20%7C%20armv7-2496ED?logo=docker&logoColor=white)](https://github.com/marensovich/GitHub-GitLab-Notifier/pkgs/container/github-gitlab-notifier)
 ![Go](https://img.shields.io/badge/go-%2300ADD8.svg?logo=go&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?logo=telegram&logoColor=white)
@@ -25,9 +25,10 @@ happens in your repo.
 
 Running → final result. Captured in a real Telegram forum using signed demo webhooks and the published RC binary.
 
-- 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
+- 🔔 **21 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
-- ♻️ **Live GitHub CI**: job progress, final results and durations update one message per run attempt
+- ♻️ **Live CI**: job progress, final results and durations update one message per GitHub run attempt or GitLab
+  pipeline; a failed GitLab pipeline also posts a short reply
 - 🔀 **Pull request cards**: one message per pull/merge request, updated in place, with a short reply when it matters
 - 💬 **Three messengers, one bot**: Telegram, Discord and MAX, alone or together; a repository can post to
   several chats
@@ -152,7 +153,7 @@ Each run attempt updates one message with job statuses, durations and a link to 
 Job state is saved with the webhook before sending, so failed sends and restarts do not lose it;
 late events cannot move a completed run or job back to queued/running. A rerun creates a new
 message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
-Subscription branch filters and automatic webhook registration are tracked separately (NTF-33/NTF-71).
+The bot can [create the webhook itself](#5-add-the-webhook) with all the events it needs.
 
 ### GitLab (`X-Gitlab-Event`)
 
@@ -163,8 +164,19 @@ Subscription branch filters and automatic webhook registration are tracked separ
 | `Merge Request Hook`                          | opened (incl. draft), closed, merged, reopened, approved; other updates and approvals update the card | 🔀 Pull Requests |
 | `Issue Hook`, `Confidential Issue Hook`       | opened, closed, reopened                          | 🐛 Issues        |
 | `Note Hook`, `Confidential Note Hook`         | comment on an issue, merge request or commit      | 🐛 Issues        |
-| `Pipeline Hook`                               | finished pipeline: success, failed, canceled      | ⚙️ CI/CD         |
+| `Pipeline Hook`                               | live message of the pipeline: queued, running, waiting for a manual start, success, failed, canceled | ⚙️ CI/CD         |
+| `Job Hook`                                    | jobs: updates the pipeline message, never posts   | ⚙️ CI/CD         |
 | `Release Hook`                                | release created                                   | 📦 Releases      |
+
+For live GitLab pipelines, enable both **Pipeline events** and **Job events** in the webhook. With Pipeline events
+alone the message changes only when the status of the whole pipeline does.
+
+- One message per pipeline shows its jobs in stage order. Retrying a job updates the same message.
+- Messengers do not notify about edits, so a failed pipeline also posts a short reply that names the failed jobs, and
+  a pipeline that passes after a failure posts "Pipeline fixed". Other results only update the message.
+- A failed job with `allow_failure` is marked and is not named in the reply.
+- Skipped pipelines (`[skip ci]`) post nothing. A child pipeline gets a message of its own.
+- With `outbox.edit_max_age_days: 0` only finished pipelines are posted, each as a new message without replies.
 
 ### Pull request cards
 
@@ -188,7 +200,7 @@ to the card:
 - Comments, and reviews that only comment, are separate messages. Personal messages are not affected.
 - On GitHub, enable both **Pull requests** and **Pull request reviews** in the webhook.
 
-Noisy actions (labels, assignments, issue edits, in-progress pipelines, …) are intentionally skipped.
+Noisy actions (labels, assignments, issue edits, …) are intentionally skipped.
 Events the bot does not know (e.g. `check_suite`, `deployment`) are ignored, so you can safely select
 **"Send me everything"** on GitHub. Set `defaults.notify_unknown_events: true` to get a short message for them
 instead.
@@ -246,6 +258,24 @@ clients show it as an unsupported message. If your chat reads notifications ther
 
 ### 5. Add the webhook
 
+**Let the bot do it.** Send this to the bot in a **private chat** (in Discord the slash command works on the server too):
+
+```
+/webhook https://github.com/your-username/your-repo <token>
+```
+
+| Platform | Token |
+|:---------|:------|
+| GitHub   | [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repository with **Webhooks: Read and write** (classic: `admin:repo_hook`) |
+| GitLab   | personal token of a Maintainer or a project access token with the Maintainer role, scope `api` |
+
+The token is used for this setup only and is not stored; the bot deletes your message and you can revoke the token
+afterwards. If the repository already has a webhook with the bot's address, it is updated: the secret is set and
+missing events are switched on. Confidential GitLab issues and comments stay off in a new webhook. The token is sent
+over HTTPS only, so a GitLab server without HTTPS needs the manual way.
+
+**Or by hand.**
+
 **GitHub:** repository → **Settings** → **Webhooks** → **Add webhook**
 
 | Field        | Value                                               |
@@ -261,7 +291,7 @@ clients show it as an unsupported message. If your chat reads notifications ther
 |:-------------|:----------------------------------------------------------------------------|
 | URL          | URL from `/connect`                                                         |
 | Secret token | secret from `/connect`                                                      |
-| Triggers     | Push, Tag push, Merge request, Issues, Comments, Pipeline, Releases          |
+| Triggers     | Push, Tag push, Merge request, Issues, Comments, Job, Pipeline, Releases     |
 
 GitHub immediately sends a `ping` event — a "Webhook connected" message appears in the chat. 🎉
 
@@ -294,8 +324,8 @@ over HTTPS, so `server.public_url` must be reachable from the internet.
 6. Invite the bot with the link from the log (`🔗 Discord: invite the bot with …`). It asks for: view channels,
    send messages, embed links, read message history, create public threads and send messages in threads.
 
-Commands are slash commands (`/connect`, `/configure`, `/status`, …) and work in server channels only. Only the
-person who typed a command sees the answer. `/configure` needs the **Manage Channels** permission.
+Commands are slash commands (`/connect`, `/configure`, `/status`, …) and work in server channels; `/webhook`,
+`/link`, `/unlink` and `/me` also work in the bot's DM. Only the person who typed a command sees the answer. `/configure` needs the **Manage Channels** permission.
 
 In a **forum channel** every category of events gets its own post, created by `/configure` (type it inside any
 post of the forum); a post that is deleted is created again with the next event. In a text channel everything
@@ -447,7 +477,7 @@ docker run -d --name notifier --restart unless-stopped \
 | Tag               | What                                                         |
 |:------------------|:-------------------------------------------------------------|
 | `latest`          | Latest stable release                                        |
-| `2.1`, `2.1.0`    | A minor line (gets patch updates) or an exact version        |
+| `2.2`, `2.2.0`    | A minor line (gets patch updates) or an exact version        |
 | `edge`            | Latest `development` build — may be unstable                 |
 
 The database is stored in the `/data` volume. Logs: `docker compose logs -f`. Update: `docker compose pull &&
@@ -492,7 +522,9 @@ Pre-built binaries for Linux, macOS, Windows and FreeBSD are attached to every
 | `/help`               | List of commands                                                  |
 | `/configure`          | Set up topics (forums) and the message look with buttons; run again to change |
 | `/connect <url>`      | Connect a repository: returns webhook URL, secret and instructions |
+| `/webhook <url> <token>` | Create or update the webhook of a connected repository, [in a private chat](#5-add-the-webhook) |
 | `/disconnect <url>`   | Disconnect a repository from this chat                            |
+| `/branches <url> [branches]` | Limit a repository to some branches in this chat, see [Branch filters](#branch-filters) |
 | `/status`             | Chat settings, topics, connected repositories, version            |
 | `/lang en` / `/lang ru` | Change the language of this chat                                |
 | `/link github <token>` / `/link gitlab <token> [host]` | Link your account for [personal DMs](#-personal-dms) |
@@ -502,6 +534,31 @@ Pre-built binaries for Linux, macOS, Windows and FreeBSD are attached to every
 
 The commands also appear in Telegram's **Menu** button. In Discord they are slash commands; in MAX they are typed
 as messages.
+
+### Branch filters
+
+A chat gets events of all branches until it chooses some for a repository:
+
+```text
+/branches https://github.com/octo/hello main release/*   only these branches
+/branches https://github.com/octo/hello                  show the filter
+/branches https://github.com/octo/hello all              all branches again
+```
+
+`*` stands for any part of a name, slashes included; names are case-sensitive. The filter belongs to one chat and one
+repository, and `/status` shows it.
+
+| Event                                   | Compared branch                                     |
+|:----------------------------------------|:----------------------------------------------------|
+| push, branch created or deleted         | the branch                                          |
+| CI                                      | the branch it runs on                               |
+| pull/merge request cards and replies    | the target branch                                   |
+| issues, comments, releases, tag pushes, stars, personal DMs | not filtered                    |
+
+- With the filter `main`, CI that runs on the branch of a pull or merge request is not shown.
+- GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. For
+  forks it gives only the branch name, so CI of a pull request from a fork's `main` passes the filter `main`.
+- A filter applies to new events: a message posted earlier stays as it is.
 
 ---
 
@@ -618,7 +675,7 @@ then go to <http://localhost:8081>.
 everything works, `503` when a check fails:
 
 ```json
-{"status":"ok","version":"v2.1.0","uptime_seconds":3600,
+{"status":"ok","version":"v2.2.0","uptime_seconds":3600,
  "checks":{"db":{"ok":true},"telegram":{"ok":true},"discord":{"ok":true}}}
 ```
 
@@ -628,7 +685,7 @@ at most once every 30 seconds, so frequent health checks never flood the messeng
 error, for example:
 
 ```json
-{"status":"fail","version":"v2.1.0","uptime_seconds":900,
+{"status":"fail","version":"v2.2.0","uptime_seconds":900,
  "checks":{"db":{"ok":true},"telegram":{"ok":false,"error":"no successful Telegram API call for 4m0s: ..."}}}
 ```
 
@@ -755,6 +812,8 @@ proxies everything).
 ├── internal/
 │   ├── config/                # config.yaml loading, ${VAR} expansion, 1.x .env conversion
 │   ├── commands/              # chat commands and buttons, the same for every messenger
+│   ├── webhooks/              # creates repository webhooks for /webhook
+│   ├── branches/              # branch filters of subscriptions
 │   ├── dispatcher/            # routes an event to its handler
 │   ├── handler/               # one handler per GitHub/GitLab event → notify.Notification
 │   │   └── testdata/          # payload fixtures + .golden messages (<platform>/<event>/<case>)
@@ -788,7 +847,7 @@ SQLite file (`storage.path`, default `data/notifier.db`), upgraded automatically
 | `repos_v2`      | Connected repositories and their secrets                       |
 | `destinations`  | Chats per messenger: language, look, topics on/off, inactive   |
 | `threads`, `routes` | Topics/posts of a chat and which event category goes where |
-| `subscriptions` | Which chat gets which repository                               |
+| `subscriptions` | Which chat gets which repository and branches                  |
 | `outbox`        | The send queue                                                 |
 | `messages`      | Event keys, sent message IDs and accumulated state for edits   |
 | `outbox_deliveries` | Webhooks represented by each queued snapshot              |

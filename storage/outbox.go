@@ -32,6 +32,10 @@ type OutboxItem struct {
 	Update *PendingUpdate
 	// Aggregate requests durable domain reduction independently of editing.
 	Aggregate *PendingUpdate
+	// If decides whether the row is queued at all, from the payloads of the
+	// latest aggregate queued before it for the destination in this delivery:
+	// its stored state before the event (nil for none) and after it.
+	If func(before, after []byte) (bool, error)
 }
 
 const outboxColumns = "id, COALESCE(delivery_id, 0), destination_id, thread_id, event_type, payload, attempts, next_attempt_at, last_error, state"
@@ -78,10 +82,27 @@ func (s *Store) EnqueueDeliveryWithEdits(d Delivery, items []OutboxItem, schedul
 	if err != nil {
 		return 0, err
 	}
+	type change struct{ before, after []byte }
+	changes := map[int64]change{} // by destination
 	for _, it := range items {
-		it, err = aggregateItem(tx, it, now, schedule)
+		if it.If != nil {
+			c, ok := changes[it.DestinationID]
+			if !ok {
+				return 0, errors.New("conditional row without an aggregate before it")
+			}
+			if ok, err := it.If(c.before, c.after); err != nil {
+				return 0, err
+			} else if !ok {
+				continue
+			}
+		}
+		var before []byte
+		it, before, err = aggregateItem(tx, it, now, schedule)
 		if err != nil {
 			return 0, err
+		}
+		if it.Aggregate != nil {
+			changes[it.DestinationID] = change{before, it.Payload}
 		}
 		id, err := enqueueItem(tx, rowID, now, it, schedule)
 		if err != nil {

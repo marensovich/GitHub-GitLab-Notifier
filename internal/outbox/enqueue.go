@@ -19,6 +19,32 @@ const prStateKeep = 90 * 24 * time.Hour
 // event by event in the store.
 func aggregated(n notify.Notification) bool { return liveci.Has(n) || livepr.Has(n) }
 
+// repliedTo reports whether n is a message that later events reply to: a pull
+// request card or a GitLab pipeline.
+func repliedTo(n notify.Notification) bool { return livepr.Has(n) || liveci.Restarts(n) }
+
+// newResult is the condition of a row with OnNewResult.
+func newResult(before, after []byte) (bool, error) {
+	var old *liveci.State
+	if before != nil {
+		s, err := pipelineState(before)
+		if err != nil {
+			return false, err
+		}
+		old = &s
+	}
+	s, err := pipelineState(after)
+	return err == nil && liveci.NewResult(old, s), err
+}
+
+func pipelineState(payload []byte) (liveci.State, error) {
+	var p Payload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return liveci.State{}, err
+	}
+	return liveci.Read(p.N)
+}
+
 // SetEditDebounce configures the quiet window and maximum postponement of
 // pending edits. Call before Run. A zero window disables waiting, not merging.
 func (o *Outbox) SetEditDebounce(window, maxDelay time.Duration) {
@@ -42,8 +68,19 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 		if err := json.Unmarshal(it.Payload, &p); err != nil {
 			return 0, err
 		}
-		if livepr.Has(p.N) || p.ReplyKey != "" {
+		it.If = nil
+		if p.OnNewResult {
+			it.If = newResult
+		}
+		canEdit, err := o.canEdit(it.DestinationID)
+		if err != nil {
+			return 0, err
+		}
+		if repliedTo(p.N) || p.ReplyKey != "" {
 			p.QueuedAt = queuedAt
+			if liveci.Restarts(p.N) && !p.N.Final && !canEdit {
+				p.UpdateOnly = true // progress is shown only by editing
+			}
 			payload, err := json.Marshal(p)
 			if err != nil {
 				return 0, err
@@ -63,26 +100,29 @@ func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem)
 				it.Aggregate.Keep = prStateKeep
 			}
 		}
-		if o.editMaxAge <= 0 {
-			continue
-		}
-		dest, err := o.store.DestinationByID(it.DestinationID)
-		if err != nil {
-			return 0, err
-		}
-		if dest == nil {
-			continue
-		}
-		m := o.ms[dest.Messenger]
-		if m == nil || !m.Caps().Edit {
-			continue
-		}
-		if _, ok := m.(messenger.NotificationEditor); !ok {
+		if !canEdit {
 			continue
 		}
 		it.Update = &storage.PendingUpdate{Key: p.N.Key, Scope: string(scope), Final: p.N.Final}
 	}
 	return o.store.EnqueueDeliveryWithEdits(d, prepared, o.editSchedule())
+}
+
+// canEdit reports whether messages of the destination can be edited.
+func (o *Outbox) canEdit(destID int64) (bool, error) {
+	if o.editMaxAge <= 0 {
+		return false, nil
+	}
+	dest, err := o.store.DestinationByID(destID)
+	if err != nil || dest == nil {
+		return false, err
+	}
+	m := o.ms[dest.Messenger]
+	if m == nil || !m.Caps().Edit {
+		return false, nil
+	}
+	_, ok := m.(messenger.NotificationEditor)
+	return ok, nil
 }
 
 func (o *Outbox) editSchedule() storage.EditSchedule {
@@ -155,7 +195,7 @@ func (o *Outbox) refreshPayload(payload []byte, state func(key, scope string) ([
 	if !card && p.ReplyKey == "" {
 		return payload, nil
 	}
-	if !liveci.Has(p.N) {
+	if !card || repliedTo(p.N) {
 		p.QueuedAt = o.clock().UTC().Truncate(time.Millisecond)
 	}
 	if card {

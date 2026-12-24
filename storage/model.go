@@ -292,6 +292,37 @@ func (s *Store) Subscribe(repoID, destID int64) error {
 	return err
 }
 
+// SetBranchFilter limits a subscription to branches (see package branches),
+// "" for all. It reports whether the subscription exists.
+func (s *Store) SetBranchFilter(repoID, destID int64, filter string) (bool, error) {
+	res, err := s.db.Exec("UPDATE subscriptions SET branches = ? WHERE repo_id = ? AND destination_id = ?", filter, repoID, destID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// BranchFilters returns the filters of a repository's subscriptions by
+// destination ID, leaving out those for all branches.
+func (s *Store) BranchFilters(repoID int64) (map[int64]string, error) {
+	rows, err := s.db.Query("SELECT destination_id, branches FROM subscriptions WHERE repo_id = ? AND branches <> ''", repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	filters := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var filter string
+		if err := rows.Scan(&id, &filter); err != nil {
+			return nil, err
+		}
+		filters[id] = filter
+	}
+	return filters, rows.Err()
+}
+
 // Unsubscribe removes a destination's subscription to the repository
 // matching url and deletes the repository when it was the last one.
 // It reports whether a subscription was removed.

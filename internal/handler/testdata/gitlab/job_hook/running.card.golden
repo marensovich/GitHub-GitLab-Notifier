@@ -1,0 +1,24 @@
+--- en rich ---
+<h4>⚙️ CI running</h4>
+<details><summary>Jobs (1)</summary><ul><li><a href="https://gitlab.example.com/group/app/-/jobs/380">test</a> — ⚙️ CI running</li></ul></details>
+
+--- en classic ---
+⚙️ CI running
+
+
+<b>Jobs:</b>
+  <a href="https://gitlab.example.com/group/app/-/jobs/380">test</a> — ⚙️ CI running
+buttons: none
+
+--- ru rich ---
+<h4>⚙️ CI выполняется</h4>
+<details><summary>Задачи (1)</summary><ul><li><a href="https://gitlab.example.com/group/app/-/jobs/380">test</a> — ⚙️ CI выполняется</li></ul></details>
+
+--- ru classic ---
+⚙️ CI выполняется
+
+
+<b>Задачи:</b>
+  <a href="https://gitlab.example.com/group/app/-/jobs/380">test</a> — ⚙️ CI выполняется
+buttons: none
+

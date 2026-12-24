@@ -238,11 +238,11 @@ func TestLinkNeverLogged(t *testing.T) {
 	defer log.SetOutput(os.Stderr)
 	m, _ := newFake(t)
 	h := newHandler()
-	for _, text := range []string{"/link github ghp_SECRET1", "/link ghp_SECRET2"} {
+	for _, text := range []string{"/link github ghp_SECRET1", "/link ghp_SECRET2", "/webhook https://github.com/a/b ghp_SECRET3"} {
 		m.consume(context.Background(), h, decode(t, `{"update_type":"message_created","message":{"sender":{"user_id":42},
 			"recipient":{"chat_id":7,"chat_type":"dialog"},"body":{"mid":"m","text":"`+text+`"}}}`))
 	}
-	if strings.Contains(buf.String(), "SECRET") || len(h.cmds()) != 2 {
+	if strings.Contains(buf.String(), "SECRET") || len(h.cmds()) != 3 {
 		t.Errorf("log:\n%s", buf.String())
 	}
 }

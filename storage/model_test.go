@@ -134,3 +134,27 @@ func TestThreadsAndRoutes(t *testing.T) {
 		t.Errorf("route kept after its thread was deleted: %q", got)
 	}
 }
+
+func TestBranchFilters(t *testing.T) {
+	s := openTest(t)
+	a, b := dest(t, s, "telegram", "1"), dest(t, s, "telegram", "2")
+	r, _ := s.CreateRepo("https://github.com/acme/api", "GitHub", "x")
+	s.Subscribe(r.ID, a.ID)
+	s.Subscribe(r.ID, b.ID)
+	if ok, err := s.SetBranchFilter(r.ID, a.ID, "main release/*"); err != nil || !ok {
+		t.Fatalf("SetBranchFilter = %v, %v", ok, err)
+	}
+	s.Subscribe(r.ID, a.ID) // connecting again keeps the filter
+	got, err := s.BranchFilters(r.ID)
+	if err != nil || len(got) != 1 || got[a.ID] != "main release/*" {
+		t.Fatalf("BranchFilters = %v, %v", got, err)
+	}
+	if ok, err := s.SetBranchFilter(r.ID, 999, "main"); ok || err != nil {
+		t.Errorf("filter of a chat without a subscription = %v, %v", ok, err)
+	}
+	s.Unsubscribe(a.ID, r.URL)
+	s.Subscribe(r.ID, a.ID)
+	if got, _ := s.BranchFilters(r.ID); len(got) != 0 {
+		t.Errorf("filter survived disconnecting: %v", got)
+	}
+}

@@ -89,7 +89,7 @@ type personalLister struct{}
 
 func (personalLister) Commands(lang i18n.Lang) []messenger.CommandInfo {
 	return []messenger.CommandInfo{{Name: "status", Description: "s"}, {Name: "link", Description: "l"},
-		{Name: "unlink", Description: "u"}, {Name: "me", Description: "m"}}
+		{Name: "unlink", Description: "u"}, {Name: "me", Description: "m"}, {Name: "webhook", Description: "w"}}
 }
 
 func TestPersonalCommandsInDMContext(t *testing.T) {
@@ -127,7 +127,7 @@ func TestPersonalCommandsInDMContext(t *testing.T) {
 		}
 		got[c.Name] = ctx + " " + strings.Join(opts, ",")
 	}
-	want := map[string]string{"status": "guild ", "link": "guild+dm platform!,token!,host", "unlink": "guild+dm platform!,login", "me": "guild+dm "}
+	want := map[string]string{"status": "guild ", "link": "guild+dm platform!,token!,host", "unlink": "guild+dm platform!,login", "me": "guild+dm ", "webhook": "guild+dm url!,token!"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s: %q, want %q", k, got[k], v)

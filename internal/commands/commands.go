@@ -15,12 +15,13 @@ import (
 	"GitHub-GitLab-Notifier/internal/i18n"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/personal"
+	"GitHub-GitLab-Notifier/internal/webhooks"
 	"GitHub-GitLab-Notifier/storage"
 )
 
 // commandNames lists the commands of the command menu, in order. Each has
 // a "cmd_<name>" translation used as its description.
-var commandNames = []string{"start", "help", "configure", "connect", "disconnect", "status", "lang", "link", "unlink", "me", "version"}
+var commandNames = []string{"start", "help", "configure", "connect", "webhook", "disconnect", "branches", "status", "lang", "link", "unlink", "me", "version"}
 
 // Core handles commands and button presses for every messenger.
 type Core struct {
@@ -30,6 +31,8 @@ type Core struct {
 	ms      map[string]messenger.Messenger
 	// Verifier checks the tokens of /link.
 	Verifier personal.Verifier
+	// Webhooks sets up webhooks for /webhook.
+	Webhooks webhooks.Client
 }
 
 var (
@@ -41,6 +44,7 @@ var (
 func New(store *storage.Store, cfg *config.Config, version string, ms map[string]messenger.Messenger) *Core {
 	c := &Core{store: store, cfg: cfg, version: version, ms: ms}
 	c.Verifier = personal.Verifier{HTTP: &http.Client{Timeout: verifyTimeout}, BaseURL: c.apiBase}
+	c.Webhooks = webhooks.Client{HTTP: &http.Client{Timeout: verifyTimeout}}
 	return c
 }
 
@@ -98,8 +102,12 @@ func (c *Core) HandleCommand(ctx context.Context, cmd messenger.Command) {
 		c.configure(r)
 	case "connect":
 		c.connect(r)
+	case "webhook":
+		c.webhook(r)
 	case "disconnect":
 		c.disconnect(r)
+	case "branches":
+		c.branches(r)
 	case "status":
 		c.status(r)
 	case "lang":
@@ -225,6 +233,12 @@ func (c *Core) status(r *request) {
 		for _, repo := range repos {
 			sb.WriteString(i18n.Tf(lang, i18n.MsgStatusRepoLine,
 				html.EscapeString(repo.URL), html.EscapeString(repo.Platform)))
+			filters, err := c.store.BranchFilters(repo.ID)
+			if err != nil {
+				log.Printf("❌ branch filters of %s: %v", repo.URL, err)
+			} else if filter := filters[r.dest.ID]; filter != "" {
+				sb.WriteString(i18n.Tf(lang, i18n.MsgStatusRepoBranches, branchList(lang, filter)))
+			}
 		}
 	} else {
 		sb.WriteString(i18n.T(lang, i18n.MsgStatusNoRepos))
