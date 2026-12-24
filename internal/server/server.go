@@ -488,7 +488,7 @@ func (s *Server) items(p platform.Platform, eventName string, body []byte, repo 
 			res = s.dispatcher.Dispatch(lang, p, eventName, body)
 			results[lang] = res
 		}
-		if res.Skip {
+		if res.Skip && res.Card == nil {
 			continue
 		}
 
@@ -505,17 +505,34 @@ func (s *Server) items(p platform.Platform, eventName string, body []byte, repo 
 		if look == "" && d.Messenger == "telegram" {
 			look = storage.FormatRich
 		}
-		payload, err := json.Marshal(outbox.Payload{Lang: lang, Look: look, N: res.Notification, Topic: string(res.Topic)})
-		if err != nil {
-			log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
-			continue
+		for _, pl := range chatPayloads(res) {
+			pl.Lang, pl.Look, pl.Topic = lang, look, string(res.Topic)
+			payload, err := json.Marshal(pl)
+			if err != nil {
+				log.Printf(i18n.T(s.cfg.DefaultLang, i18n.MsgDeliveryLogFailed), err)
+				continue
+			}
+			items = append(items, storage.OutboxItem{
+				DestinationID: d.ID, ThreadID: thread, EventType: eventName,
+				Payload: payload, NextAttemptAt: time.Now(),
+			})
 		}
-		items = append(items, storage.OutboxItem{
-			DestinationID: d.ID, ThreadID: thread, EventType: eventName,
-			Payload: payload, NextAttemptAt: time.Now(),
-		})
 	}
 	return append(items, s.personalItems(p, eventName, body, repo, subs, results)...), nil
+}
+
+// chatPayloads is what one chat gets for an event, in sending order: the
+// notification, or the card and then the reply to it.
+func chatPayloads(res dispatcher.Result) []outbox.Payload {
+	if res.Card == nil {
+		return []outbox.Payload{{N: res.Notification}}
+	}
+	card := res.Card.Notification
+	payloads := []outbox.Payload{{N: card, UpdateOnly: res.Card.UpdateOnly}}
+	if res.Card.Reply != nil {
+		payloads = append(payloads, outbox.Payload{N: *res.Card.Reply, ReplyKey: card.Key})
+	}
+	return payloads
 }
 
 // reasonNotes is the note that tells a person why they got a DM.
