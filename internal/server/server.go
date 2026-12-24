@@ -3,6 +3,7 @@
 package server
 
 import (
+	"GitHub-GitLab-Notifier/internal/branches"
 	"GitHub-GitLab-Notifier/internal/dispatcher"
 	"GitHub-GitLab-Notifier/internal/i18n"
 	"GitHub-GitLab-Notifier/internal/messenger"
@@ -464,7 +465,7 @@ func validGitHubSignature(secret string, body []byte, header string) bool {
 // items formats the event for every destination subscribed to the
 // repository: one outbox row each. It returns nil when nobody is
 // subscribed and an empty list when the event is not sent to anyone (the
-// only chats subscribed are inactive, say).
+// only chats subscribed are inactive or filter out its branch, say).
 func (s *Server) items(p platform.Platform, eventName string, body []byte, repo *storage.Repo) ([]storage.OutboxItem, error) {
 	subs, err := s.store.Subscribers(repo.ID)
 	if err != nil {
@@ -479,6 +480,14 @@ func (s *Server) items(p platform.Platform, eventName string, body []byte, repo 
 			return []storage.OutboxItem{}, nil
 		}
 		return nil, nil
+	}
+	filters, err := s.store.BranchFilters(repo.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(filters) > 0 {
+		about := branches.Of(p, eventName, body)
+		subs = slices.DeleteFunc(subs, func(d storage.Destination) bool { return !branches.Match(filters[d.ID], about) })
 	}
 	results := make(map[i18n.Lang]dispatcher.Result)
 	items := []storage.OutboxItem{}
