@@ -15,6 +15,11 @@
 Reviews: ✅ <a href="https://github.com/octo/hello/pull/12#pullrequestreview-1">@reviewer</a>
 buttons: [Open PR](https://github.com/octo/hello/pull/12) primary | [Files changed](https://github.com/octo/hello/pull/12/files)
 
+--- en reply ---
+✅ Pull request approved · <a href="https://github.com/octo/hello/pull/12#pullrequestreview-1">#12</a> — <a href="https://github.com/reviewer">@reviewer</a>
+<blockquote expandable>LGTM!</blockquote>
+buttons: none
+
 --- ru rich ---
 <h4>🟢 Открыт</h4>
 <p><b><a href="https://github.com/octo/hello/pull/12">#12 Add dark mode</a></b></p>
@@ -31,4 +36,9 @@ buttons: [Open PR](https://github.com/octo/hello/pull/12) primary | [Files chang
 <b><a href="https://github.com/octo/hello/pull/12">#12 Add dark mode</a></b>
 Ревью: ✅ <a href="https://github.com/octo/hello/pull/12#pullrequestreview-1">@reviewer</a>
 buttons: [Открыть PR](https://github.com/octo/hello/pull/12) primary | [Файлы](https://github.com/octo/hello/pull/12/files)
+
+--- ru reply ---
+✅ Pull request одобрен · <a href="https://github.com/octo/hello/pull/12#pullrequestreview-1">#12</a> — <a href="https://github.com/reviewer">@reviewer</a>
+<blockquote expandable>LGTM!</blockquote>
+buttons: none
 

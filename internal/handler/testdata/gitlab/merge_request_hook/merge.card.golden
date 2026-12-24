@@ -15,6 +15,10 @@
 Branches: <code>ms-viewer</code> → <code>master</code>
 buttons: [Open MR](https://gitlab.example.com/group/app/-/merge_requests/3) primary | [Files changed](https://gitlab.example.com/group/app/-/merge_requests/3/diffs)
 
+--- en reply ---
+🟣 Merge request merged · <a href="https://gitlab.example.com/group/app/-/merge_requests/3">!3</a> — <a href="https://gitlab.example.com/dev1">@dev1</a>
+buttons: none
+
 --- ru rich ---
 <h4>🟣 Слит</h4>
 <p><b><a href="https://gitlab.example.com/group/app/-/merge_requests/3">!3 MS-Viewer update</a></b></p>
@@ -31,4 +35,8 @@ buttons: [Open MR](https://gitlab.example.com/group/app/-/merge_requests/3) prim
 <b><a href="https://gitlab.example.com/group/app/-/merge_requests/3">!3 MS-Viewer update</a></b>
 Ветки: <code>ms-viewer</code> → <code>master</code>
 buttons: [Открыть MR](https://gitlab.example.com/group/app/-/merge_requests/3) primary | [Файлы](https://gitlab.example.com/group/app/-/merge_requests/3/diffs)
+
+--- ru reply ---
+🟣 Merge request влит · <a href="https://gitlab.example.com/group/app/-/merge_requests/3">!3</a> — <a href="https://gitlab.example.com/dev1">@dev1</a>
+buttons: none
 

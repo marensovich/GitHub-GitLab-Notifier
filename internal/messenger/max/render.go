@@ -56,7 +56,25 @@ func Render(lang i18n.Lang, n notify.Notification) Message {
 	return Message{Text: text, Buttons: buttons(n.Buttons)}
 }
 
+// renderCompact is "heading · item — actor" and the quote.
+func renderCompact(n notify.Notification) string {
+	line := esc(strings.TrimSpace(n.Emoji + " " + truncate(n.Heading, maxTitle)))
+	if n.Item.Text != "" {
+		line += " · " + link(n.Item)
+	}
+	if n.Actor.Text != "" {
+		line += " — " + link(n.Actor)
+	}
+	if q := strings.TrimSpace(strings.ReplaceAll(n.Quote, "\r\n", "\n")); q != "" {
+		line += "\n<blockquote>" + esc(truncate(q, maxQuote)) + "</blockquote>"
+	}
+	return line
+}
+
 func render(lang i18n.Lang, n notify.Notification) string {
+	if n.Compact {
+		return renderCompact(n)
+	}
 	var sb strings.Builder
 	sb.WriteString(esc(strings.TrimSpace(n.Emoji+" "+truncate(n.Heading, maxTitle))) + "\n")
 	if n.Repo.Text != "" {

@@ -27,6 +27,9 @@ func RenderClassic(lang i18n.Lang, n notify.Notification) (string, [][]notify.Bu
 }
 
 func classic(lang i18n.Lang, n notify.Notification) (string, [][]notify.Button) {
+	if n.Compact {
+		return compactText(n), nil
+	}
 	var sb strings.Builder
 
 	sb.WriteString(esc(strings.TrimSpace(n.Emoji+" "+n.Heading)) + "\n")
@@ -75,4 +78,19 @@ func classic(lang i18n.Lang, n notify.Notification) (string, [][]notify.Button) 
 		kb = [][]notify.Button{bs}
 	}
 	return strings.TrimRight(sb.String(), "\n"), kb
+}
+
+// compactText is "heading · item — actor" and the quote.
+func compactText(n notify.Notification) string {
+	line := esc(strings.TrimSpace(n.Emoji + " " + n.Heading))
+	if n.Item.Text != "" {
+		line += " · " + link(n.Item, maxTitle)
+	}
+	if n.Actor.Text != "" {
+		line += " — " + link(n.Actor, maxTitle)
+	}
+	if q := quote(n.Quote); q != "" {
+		line += "\n<blockquote expandable>" + q + "</blockquote>"
+	}
+	return line
 }

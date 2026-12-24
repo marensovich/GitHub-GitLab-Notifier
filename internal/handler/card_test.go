@@ -206,6 +206,9 @@ func renderCardGolden(t *testing.T, h CardHandler, payload []byte) []byte {
 			t.Errorf("%s: invalid rich html: %v\n%s", lang, err, rich)
 		}
 		fmt.Fprintf(&b, "--- %s rich ---\n%s\n\n--- %s classic ---\n%s\n\n", lang, rich, lang, renderClassic(t, lang, c.Notification))
+		if c.Reply != nil {
+			fmt.Fprintf(&b, "--- %s reply ---\n%s\n\n", lang, renderClassic(t, lang, *c.Reply))
+		}
 	}
 	return b.Bytes()
 }

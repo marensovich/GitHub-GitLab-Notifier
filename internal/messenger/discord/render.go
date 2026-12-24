@@ -13,12 +13,23 @@ import (
 
 // Message is a Discord message body as the REST API takes it.
 type Message struct {
-	Content         string   `json:"content,omitempty"`
-	Embeds          []Embed  `json:"embeds,omitempty"`
-	Components      []Row    `json:"components,omitempty"`
-	AllowedMentions Mentions `json:"allowed_mentions"`
-	Flags           int      `json:"flags,omitempty"`
+	Content         string     `json:"content,omitempty"`
+	Embeds          []Embed    `json:"embeds,omitempty"`
+	Components      []Row      `json:"components,omitempty"`
+	AllowedMentions Mentions   `json:"allowed_mentions"`
+	Flags           int        `json:"flags,omitempty"`
+	Reference       *Reference `json:"message_reference,omitempty"`
 }
+
+// Reference makes a message a reply. FailIfNotExists is always sent as
+// false: the message is worth sending when the original is gone.
+type Reference struct {
+	MessageID       string `json:"message_id"`
+	FailIfNotExists bool   `json:"fail_if_not_exists"`
+}
+
+// flagSuppressEmbeds keeps links in the content from unfurling.
+const flagSuppressEmbeds = 1 << 2
 
 // Mentions says which mentions in a message ping anyone. Parse is always
 // sent, so an empty list pings nobody.
@@ -220,6 +231,9 @@ type budget struct {
 // Render renders n as a Discord message: one embed and a row of link
 // buttons. It is shrunk to Discord's limits when needed.
 func Render(lang i18n.Lang, n notify.Notification) Message {
+	if n.Compact {
+		return renderCompact(n)
+	}
 	b := budget{items: -1, quote: -1, notes: true, fieldMax: maxFieldValue}
 	m := build(lang, n, b)
 	if CheckLimits(m) == nil {
@@ -257,6 +271,35 @@ func Render(lang i18n.Lang, n notify.Notification) Message {
 	}
 	m.Embeds[0].Description = cut(m.Embeds[0].Description, maxDescription/2)
 	return m
+}
+
+// renderCompact is "heading · item — actor" and the quote as plain content.
+func renderCompact(n notify.Notification) Message {
+	line := []notify.Part{notify.T(strings.TrimSpace(n.Emoji + " " + n.Heading))}
+	if n.Item.Text != "" {
+		line = append(line, notify.T(" · "), notify.L(n.Item.Text, n.Item.URL))
+	}
+	if n.Actor.Text != "" {
+		line = append(line, notify.T(" — "), notify.L(n.Actor.Text, n.Actor.URL))
+	}
+	m := Message{Content: cutParts(line, maxContent), Flags: flagSuppressEmbeds, AllowedMentions: Mentions{Parse: []string{}}}
+	q := strings.TrimSpace(strings.ReplaceAll(n.Quote, "\r\n", "\n"))
+	for size := min(runes(q), maxContent); size > 0; size /= 2 {
+		if s := m.Content + "\n" + quoteLines(cut(q, size)); runes(s) <= maxContent {
+			m.Content = s
+			break
+		}
+	}
+	return m
+}
+
+// quoteLines renders text as a Discord quote.
+func quoteLines(q string) string {
+	lines := strings.Split(esc(q), "\n")
+	for i, l := range lines {
+		lines[i] = "> " + escLineStart(l)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func build(lang i18n.Lang, n notify.Notification, b budget) Message {
@@ -303,11 +346,7 @@ func build(lang i18n.Lang, n notify.Notification, b budget) Message {
 		if b.quote > 0 {
 			q = cut(q, b.quote)
 		}
-		lines := strings.Split(esc(q), "\n")
-		for i, l := range lines {
-			lines[i] = "> " + escLineStart(l)
-		}
-		blocks = append(blocks, strings.Join(lines, "\n"))
+		blocks = append(blocks, quoteLines(q))
 	}
 	for _, s := range n.Sections {
 		items, more := s.Items, s.More
