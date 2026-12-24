@@ -286,3 +286,12 @@ func TestRenderLongReviewLinksKeepTheCount(t *testing.T) {
 		t.Errorf("%d characters, %d links, ends with %q", size, links, last)
 	}
 }
+
+// GitLab drops approvals after a push, but requested changes stay.
+func TestMergeResetKeepsRequestedChanges(t *testing.T) {
+	reset := pr(Open, t2)
+	reset.Reset = true
+	if got := reduce(review("anna", ChangesRequested, t1), reset).Reviews["anna"].Decision; got != ChangesRequested {
+		t.Errorf("decision %q", got)
+	}
+}

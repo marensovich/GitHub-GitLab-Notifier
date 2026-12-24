@@ -206,6 +206,10 @@ func (h *GitLabMergeRequestHandler) Card(lang i18n.Lang, payload []byte) (*Card,
 		e.updateOnly, decision = true, livepr.Withdrawn
 	case "update":
 		e.updateOnly = true
+		e.state.Reviews = dto.Changes.Reviewers.reviews(dto.User.Username, mr.URL, pr.Updated)
+		if e.state.Reviews[strings.ToLower(dto.User.Username)].Decision == livepr.ChangesRequested {
+			e.updateOnly, e.replyKey = false, i18n.MsgReviewChangesRequested
+		}
 	default:
 		return nil, nil
 	}

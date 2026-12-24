@@ -1,0 +1,23 @@
+--- en ---
+❌ Deployment failed
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/job/7">production</a></b>
+Branch: <code>main</code>
+Commit: <a href="https://github.com/octo/hello/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a>
+👤 <a href="https://github.com/dev">@dev</a>
+
+<blockquote>Health check &lt;failed&gt; &amp; rolled back</blockquote>
+[Open run](https://github.com/octo/hello/actions/runs/42/job/7)
+
+--- ru ---
+❌ Деплой упал
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://github.com/octo/hello/actions/runs/42/job/7">production</a></b>
+Ветка: <code>main</code>
+Коммит: <a href="https://github.com/octo/hello/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a>
+👤 <a href="https://github.com/dev">@dev</a>
+
+<blockquote>Health check &lt;failed&gt; &amp; rolled back</blockquote>
+[Открыть запуск](https://github.com/octo/hello/actions/runs/42/job/7)

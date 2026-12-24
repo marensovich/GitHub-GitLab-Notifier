@@ -1,0 +1,41 @@
+topic: ci
+
+--- en rich ---
+<h4>🚢 Deployed</h4>
+<p><b>staging</b></p>
+<table compact>
+<tr><td>Repository</td><td><a href="https://gitlab.example.com/group/app">group/app</a></td></tr>
+<tr><td>Branch</td><td><code>master</code></td></tr>
+<tr><td>Commit</td><td><a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file</td></tr>
+</table>
+<footer><a href="https://gitlab.example.com/dev1">@dev1</a> · <tg-time unix="1798192800" format="r">2026-12-25 10:00 UTC</tg-time></footer>
+
+--- en classic ---
+🚢 Deployed
+<b><a href="https://gitlab.example.com/group/app">group/app</a></b>
+
+<b>staging</b>
+Branch: <code>master</code>
+Commit: <a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file
+👤 <a href="https://gitlab.example.com/dev1">@dev1</a>
+buttons: none
+
+--- ru rich ---
+<h4>🚢 Деплой выполнен</h4>
+<p><b>staging</b></p>
+<table compact>
+<tr><td>Репозиторий</td><td><a href="https://gitlab.example.com/group/app">group/app</a></td></tr>
+<tr><td>Ветка</td><td><code>master</code></td></tr>
+<tr><td>Коммит</td><td><a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file</td></tr>
+</table>
+<footer><a href="https://gitlab.example.com/dev1">@dev1</a> · <tg-time unix="1798192800" format="r">2026-12-25 10:00 UTC</tg-time></footer>
+
+--- ru classic ---
+🚢 Деплой выполнен
+<b><a href="https://gitlab.example.com/group/app">group/app</a></b>
+
+<b>staging</b>
+Ветка: <code>master</code>
+Коммит: <a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file
+👤 <a href="https://gitlab.example.com/dev1">@dev1</a>
+buttons: none

@@ -40,6 +40,7 @@ func All() []EventHandler {
 		&GitHubReleaseHandler{},
 		&GitHubWorkflowRunHandler{},
 		&GitHubWorkflowJobHandler{},
+		&GitHubDeploymentStatusHandler{},
 
 		// GitLab
 		&GitLabPushHandler{},
@@ -52,5 +53,6 @@ func All() []EventHandler {
 		&GitLabPipelineHandler{},
 		&GitLabJobHandler{},
 		&GitLabReleaseHandler{},
+		&GitLabDeploymentHandler{},
 	}
 }

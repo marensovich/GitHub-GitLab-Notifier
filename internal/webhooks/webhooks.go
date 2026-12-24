@@ -34,8 +34,8 @@ var hostPattern = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?$`
 
 // githubEvents and gitlabEvents are the events the bot has messages for.
 var (
-	githubEvents = []string{"push", "star", "fork", "pull_request", "pull_request_review", "issues", "issue_comment", "release", "workflow_run", "workflow_job"}
-	gitlabEvents = []string{"push_events", "tag_push_events", "merge_requests_events", "issues_events", "note_events", "job_events", "pipeline_events", "releases_events"}
+	githubEvents = []string{"push", "star", "fork", "pull_request", "pull_request_review", "issues", "issue_comment", "release", "workflow_run", "workflow_job", "deployment_status"}
+	gitlabEvents = []string{"push_events", "tag_push_events", "merge_requests_events", "issues_events", "note_events", "job_events", "pipeline_events", "releases_events", "deployment_events"}
 )
 
 // Client manages webhooks. It keeps no tokens, and its errors name the host

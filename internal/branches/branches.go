@@ -112,7 +112,7 @@ func matches(pattern, name string) bool {
 }
 
 // Of returns the branches an event is about: the pushed one, the one CI runs
-// on, or the target of a pull or merge request (with the previous target when
+// on or deploys, or the target of a pull or merge request (with the previous target when
 // it changes). It is empty for other events, tags and unknown branches.
 func Of(p platform.Platform, eventName string, payload []byte) Refs {
 	event := platform.FromEventName(p, eventName)
@@ -201,6 +201,23 @@ func Of(p platform.Platform, eventName string, payload []byte) Refs {
 		}
 		read(payload, &dto)
 		found = []string{dto.Run.HeadBranch, dto.Job.HeadBranch}
+	case platform.GitHubDeploymentStatus:
+		var dto struct {
+			Deployment struct {
+				Ref string `json:"ref"`
+				SHA string `json:"sha"`
+			} `json:"deployment"`
+		}
+		read(payload, &dto)
+		if d := dto.Deployment; d.Ref != d.SHA { // else a bare commit
+			found = []string{strings.TrimPrefix(d.Ref, "refs/heads/")}
+		}
+	case platform.GitLabDeployment:
+		var dto struct {
+			Ref string `json:"ref"`
+		}
+		read(payload, &dto)
+		found = []string{dto.Ref}
 	case platform.GitLabPipeline, platform.GitLabJob:
 		type ref struct {
 			Ref string `json:"ref"`

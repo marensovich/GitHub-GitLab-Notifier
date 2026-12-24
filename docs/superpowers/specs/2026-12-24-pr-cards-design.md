@@ -33,7 +33,8 @@ Reviews: ✅ @anna · ❌ @oleg
 ## Non-goals
 
 - CI status inside the card, live GitLab CI jobs, cards for issues.
-- "Changes requested" on GitLab: replies and marks for it are GitHub only in this version.
+- "Changes requested" on GitLab: replies and marks for it are GitHub only in this version. Added after
+  2.3: GitLab 19.3 reports submitted reviews as an update of `changes.reviewers`.
 - API calls to GitHub or GitLab: the card is built from webhooks alone.
 
 ## Anti-goals

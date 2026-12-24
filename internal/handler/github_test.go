@@ -92,6 +92,26 @@ func TestGitHubHandlers(t *testing.T) {
 			contains: []string{"New release", "v1.2.0 — Dark mode", "@maintainer"},
 		},
 		{
+			fixture:  "github/deployment_status/success.json",
+			event:    platform.GitHubDeploymentStatus,
+			contains: []string{"Deployed", `<a href="https://hello.example.com">production</a>`, "<code>main</code>", "279484c", "@dev"},
+		},
+		{
+			fixture:  "github/deployment_status/failure.json",
+			event:    platform.GitHubDeploymentStatus,
+			contains: []string{"Deployment failed", "production", "actions/runs/42/job/7", "Health check &lt;failed&gt; &amp; rolled back"},
+		},
+		{
+			fixture:  "github/deployment_status/error_by_sha.json",
+			event:    platform.GitHubDeploymentStatus,
+			contains: []string{"Deployment failed", `<a href="https://ci.example.com/9">Preview</a>`, "/commit/279484c09f"},
+		},
+		{
+			fixture: "github/deployment_status/in_progress.json",
+			event:   platform.GitHubDeploymentStatus,
+			skip:    true,
+		},
+		{
 			fixture: "github/workflow_run/failed.json",
 			event:   platform.GitHubWorkflowRun,
 			contains: []string{

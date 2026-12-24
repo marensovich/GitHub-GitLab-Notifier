@@ -62,6 +62,7 @@ var (
 	GitHubRelease           = EventType{"release", GitHub, TopicReleases}
 	GitHubWorkflowRun       = EventType{"workflow_run", GitHub, TopicCI}
 	GitHubWorkflowJob       = EventType{"workflow_job", GitHub, TopicCI}
+	GitHubDeploymentStatus  = EventType{"deployment_status", GitHub, TopicCI}
 
 	// GitLab (X-Gitlab-Event header)
 	GitLabPush              = EventType{"Push Hook", GitLab, TopicPushes}
@@ -74,15 +75,16 @@ var (
 	GitLabPipeline          = EventType{"Pipeline Hook", GitLab, TopicCI}
 	GitLabJob               = EventType{"Job Hook", GitLab, TopicCI}
 	GitLabRelease           = EventType{"Release Hook", GitLab, TopicReleases}
+	GitLabDeployment        = EventType{"Deployment Hook", GitLab, TopicCI}
 )
 
 var registry = func() map[Platform]map[string]EventType {
 	all := []EventType{
 		GitHubPing, GitHubPush, GitHubStar, GitHubFork,
 		GitHubPullRequest, GitHubPullRequestReview, GitHubIssues, GitHubIssueComment,
-		GitHubRelease, GitHubWorkflowRun, GitHubWorkflowJob,
+		GitHubRelease, GitHubWorkflowRun, GitHubWorkflowJob, GitHubDeploymentStatus,
 		GitLabPush, GitLabTagPush, GitLabMergeRequest, GitLabIssue, GitLabConfidentialIssue,
-		GitLabNote, GitLabConfidentialNote, GitLabPipeline, GitLabJob, GitLabRelease,
+		GitLabNote, GitLabConfidentialNote, GitLabPipeline, GitLabJob, GitLabRelease, GitLabDeployment,
 	}
 	m := make(map[Platform]map[string]EventType)
 	for _, e := range all {

@@ -2,9 +2,11 @@ package handler
 
 import (
 	"GitHub-GitLab-Notifier/internal/i18n"
+	"GitHub-GitLab-Notifier/internal/livepr"
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/internal/platform"
 	"fmt"
+	"maps"
 	"time"
 )
 
@@ -29,14 +31,61 @@ type GitLabMergeRequestDto struct {
 		WorkInProgress bool      `json:"work_in_progress"`
 		UpdatedAt      Timestamp `json:"updated_at"`
 	} `json:"object_attributes"`
-	Changes gitlabPeopleChanges `json:"changes"`
+	Changes struct {
+		Assignees *struct{}              `json:"assignees"`
+		Reviewers *gitlabReviewerChanges `json:"reviewers"`
+	} `json:"changes"`
+}
+
+// gitlabReviewerChanges are the reviewers before and after an update.
+type gitlabReviewerChanges struct {
+	Previous []gitlabReviewer `json:"previous"`
+	Current  []gitlabReviewer `json:"current"`
+}
+
+type gitlabReviewer struct {
+	Username string `json:"username"`
+	State    string `json:"state"`
+}
+
+// reviews are the decisions that an update by the user actor changed. GitLab
+// reports them since 19.3; approvals also have events of their own.
+func (c *gitlabReviewerChanges) reviews(actor, url string, at time.Time) map[string]livepr.Review {
+	if c == nil {
+		return nil
+	}
+	const requested = "requested_changes"
+	was := map[string]string{}
+	for _, r := range c.Previous {
+		was[r.Username] = r.State
+	}
+	changed := map[string]livepr.Review{}
+	for _, r := range c.Current {
+		if r.State == was[r.Username] {
+			continue
+		}
+		var decision livepr.Decision
+		switch {
+		case r.State == requested && r.Username == actor:
+			decision = livepr.ChangesRequested
+		case r.State == requested:
+			continue // added back as a reviewer by another person
+		case r.State == "approved":
+			decision = livepr.Approved
+		case was[r.Username] == requested:
+			decision = livepr.Withdrawn
+		default:
+			continue
+		}
+		maps.Copy(changed, oneReview(r.Username, url, decision, at))
+	}
+	return changed
 }
 
 // gitlabPeopleChanges tells whether an update changed who works on an
 // item; such an update goes only to the people concerned.
 type gitlabPeopleChanges struct {
 	Assignees *struct{} `json:"assignees"`
-	Reviewers *struct{} `json:"reviewers"`
 }
 
 // GitLabMergeRequestHandler handles merge request lifecycle events.

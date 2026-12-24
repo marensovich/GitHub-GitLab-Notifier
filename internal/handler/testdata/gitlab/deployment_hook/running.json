@@ -1,0 +1,24 @@
+{
+  "object_kind": "deployment",
+  "status": "running",
+  "status_changed_at": "2026-12-25 12:00:00 +0200",
+  "deployment_id": 15,
+  "deployable_id": 796,
+  "deployable_url": "https://gitlab.example.com/group/app/-/jobs/796",
+  "environment": "staging",
+  "environment_tier": "staging",
+  "environment_external_url": "https://staging.example.com",
+  "project": {
+    "path_with_namespace": "group/app",
+    "web_url": "https://gitlab.example.com/group/app"
+  },
+  "short_sha": "279484c0",
+  "user": {
+    "name": "Dev One",
+    "username": "dev1"
+  },
+  "user_url": "https://gitlab.example.com/dev1",
+  "commit_url": "https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468",
+  "commit_title": "Add new file",
+  "ref": "master"
+}

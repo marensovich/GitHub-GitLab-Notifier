@@ -221,3 +221,40 @@ func TestGitLabPushResetsApprovals(t *testing.T) {
 		t.Errorf("card %+v, state %+v", c, s)
 	}
 }
+
+// GitLab 19.3 and later report a submitted review as an update of reviewers.
+func TestGitLabReviewerStates(t *testing.T) {
+	const anna = `[{"id":6,"username":"Anna","state":%q}]`
+	for _, tc := range []struct {
+		name, actor, was, now string
+		want                  livepr.Decision
+		reply                 bool
+	}{
+		{"requests changes", "Anna", "review_started", "requested_changes", livepr.ChangesRequested, true},
+		{"was not a reviewer", "Anna", "", "requested_changes", livepr.ChangesRequested, true},
+		{"added back by another person", "dev", "", "requested_changes", "", false},
+		{"nothing new", "Anna", "requested_changes", "requested_changes", "", false},
+		{"asked to review again", "dev", "requested_changes", "unreviewed", livepr.Withdrawn, false},
+		{"approves after all", "Anna", "requested_changes", "approved", livepr.Approved, false},
+		{"only comments", "Anna", "review_started", "reviewed", "", false},
+	} {
+		previous := "[]"
+		if tc.was != "" {
+			previous = fmt.Sprintf(anna, tc.was)
+		}
+		payload := strings.Replace(fmt.Sprintf(glMR, "update", "opened"), `{"user":{"username":"actor"}`,
+			fmt.Sprintf(`{"user":{"username":%q},"changes":{"reviewers":{"previous":%s,"current":%s}}`,
+				tc.actor, previous, fmt.Sprintf(anna, tc.now)), 1)
+		c, s := cardOf(t, &GitLabMergeRequestHandler{}, payload)
+		if got := s.Reviews["anna"].Decision; got != tc.want {
+			t.Errorf("%s: decision %q, want %q", tc.name, got, tc.want)
+		}
+		if (c.Reply != nil) != tc.reply || c.UpdateOnly == tc.reply {
+			t.Errorf("%s: reply %+v, update only %v", tc.name, c.Reply, c.UpdateOnly)
+			continue
+		}
+		if tc.reply && (c.Reply.Heading != i18n.T(i18n.EN, i18n.MsgReviewChangesRequested) || c.Reply.Actor.Text != "@Anna") {
+			t.Errorf("%s: reply %+v", tc.name, c.Reply)
+		}
+	}
+}

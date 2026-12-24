@@ -63,7 +63,7 @@ func TestGitHubCreates(t *testing.T) {
 		cfg["url"] != target || cfg["secret"] != "s3cret" || cfg["content_type"] != "json" || cfg["insecure_ssl"] != "0" {
 		t.Errorf("request %+v", got)
 	}
-	for _, e := range []string{"push", "pull_request", "pull_request_review", "issues", "issue_comment", "release", "star", "fork", "workflow_run", "workflow_job"} {
+	for _, e := range []string{"push", "pull_request", "pull_request_review", "issues", "issue_comment", "release", "star", "fork", "workflow_run", "workflow_job", "deployment_status"} {
 		if !slices.Contains(strs(got.Body["events"]), e) {
 			t.Errorf("no event %s", e)
 		}
@@ -106,7 +106,7 @@ func TestGitLab(t *testing.T) {
 		got.Body["enable_ssl_verification"] != true || got.Body["confidential_issues_events"] != false || got.Body["confidential_note_events"] != false {
 		t.Errorf("request %+v", got)
 	}
-	for _, e := range []string{"push", "tag_push", "merge_requests", "issues", "note", "job", "pipeline", "releases"} {
+	for _, e := range []string{"push", "tag_push", "merge_requests", "issues", "note", "job", "pipeline", "releases", "deployment"} {
 		if got.Body[e+"_events"] != true {
 			t.Errorf("no %s events", e)
 		}

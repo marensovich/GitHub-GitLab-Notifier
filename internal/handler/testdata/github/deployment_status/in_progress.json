@@ -1,0 +1,35 @@
+{
+  "action": "created",
+  "deployment_status": {
+    "state": "in_progress",
+    "environment": "production",
+    "description": "",
+    "target_url": "",
+    "log_url": "https://github.com/octo/hello/actions/runs/42/job/7",
+    "environment_url": "",
+    "created_at": "2026-12-25T10:00:00Z",
+    "updated_at": "2026-12-25T10:00:00Z",
+    "creator": {
+      "login": "github-actions[bot]",
+      "html_url": "https://github.com/apps/github-actions"
+    }
+  },
+  "deployment": {
+    "id": 9,
+    "ref": "main",
+    "sha": "279484c09fbe69ededfced8c1bb6e6d24616b468",
+    "environment": "production",
+    "creator": {
+      "login": "dev",
+      "html_url": "https://github.com/dev"
+    }
+  },
+  "repository": {
+    "full_name": "octo/hello",
+    "html_url": "https://github.com/octo/hello"
+  },
+  "sender": {
+    "login": "dev",
+    "html_url": "https://github.com/dev"
+  }
+}

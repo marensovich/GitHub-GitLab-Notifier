@@ -1,0 +1,21 @@
+--- en ---
+🚢 Deployed
+<b><a href="https://gitlab.example.com/group/app">group/app</a></b>
+
+<b><a href="https://staging.example.com">staging</a></b>
+Branch: <code>master</code>
+Commit: <a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file
+👤 <a href="https://gitlab.example.com/dev1">@dev1</a>
+[Open site](https://staging.example.com)
+[Open run](https://gitlab.example.com/group/app/-/jobs/796)
+
+--- ru ---
+🚢 Деплой выполнен
+<b><a href="https://gitlab.example.com/group/app">group/app</a></b>
+
+<b><a href="https://staging.example.com">staging</a></b>
+Ветка: <code>master</code>
+Коммит: <a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file
+👤 <a href="https://gitlab.example.com/dev1">@dev1</a>
+[Открыть сайт](https://staging.example.com)
+[Открыть запуск](https://gitlab.example.com/group/app/-/jobs/796)
