@@ -6,6 +6,20 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Pull and merge request cards in Telegram, Discord and MAX: one message per request shows its status, branches,
+  size and reviews, and is edited as they change. Merges, closings, reopenings, approvals, requested changes and
+  "ready for review" also post a one-line reply to the card.
+- New commits, title and branch edits, conversion to draft, dismissed reviews and revoked approvals now update the
+  card. They never post a message.
+
+### Changed
+
+- Chats no longer get a separate full message for every pull request event, and the pull request description is
+  not shown there any more. Personal messages keep their text.
+- The state of a pull request is kept for 90 days after its last event. The database is migrated on start.
+
 ## [2.0.0] — 2026-12-10
 
 Stable 2.0 release: one core for Telegram, Discord and MAX, durable delivery, live GitHub Actions CI and
