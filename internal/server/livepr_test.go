@@ -80,7 +80,15 @@ func (p *prEnv) webhook(t *testing.T, event, body string) {
 	}
 }
 
-func (p *prEnv) drain(wait time.Duration) { p.now = p.now.Add(wait); p.o.Drain(context.Background()) }
+// drain sends what is due after wait. The server queues rows by the real clock,
+// so the test clock must not fall behind it on a slow machine.
+func (p *prEnv) drain(wait time.Duration) {
+	if real := time.Now(); p.now.Before(real) {
+		p.now = real
+	}
+	p.now = p.now.Add(wait)
+	p.o.Drain(context.Background())
+}
 
 func text(message map[string]any) string { return fmt.Sprint(message["text"]) }
 

@@ -6,6 +6,44 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-25
+
+Failed GitHub Actions runs are announced in the chat, and branch filters can exclude branches.
+
+### Upgrading from 2.2
+
+- No configuration changes and no database migration. Existing branch filters work as before.
+- On GitHub, enable **Workflow jobs** next to **Workflow runs** in the webhook to see the names of failed jobs.
+- For an existing systemd installation:
+
+  ```bash
+  curl -fsSL https://github.com/marensovich/GitHub-GitLab-Notifier/releases/download/v2.3.0/install.sh -o install-2.3.0.sh
+  sudo bash install-2.3.0.sh update --version v2.3.0
+  ```
+- Docker image: `ghcr.io/marensovich/github-gitlab-notifier:2.3.0` (also published as `:2.3` and `:latest`).
+
+### Validation and scope
+
+- The changes are covered by automated tests against local servers. They have not been tested with the real GitHub or
+  GitLab or in a live Telegram, Discord or MAX chat; the same is still true of the features of 2.2.0.
+- Excluding a branch also hides pull/merge requests from it: `!dev` hides a pull request from `dev` into `main`.
+
+### Added
+
+- A short reply when a GitHub Actions run fails, times out or cannot start: messengers do not notify about the edit
+  of the live message. The reply names the failed jobs, and each attempt of a run is announced once.
+- Exclusions in branch filters: `/branches <url> !dependabot/*` follows all branches except these. An excluded branch
+  hides its pushes, its CI and the pull/merge requests from it or into it.
+
+### Changed
+
+- The live message of a GitHub Actions run is edited where it was posted, even if the chat's topic has changed.
+
+### Fixed
+
+- `/connect` and `/webhook` name `server.public_url` of `config.yaml` when the bot's address is not set. They used to
+  ask for the `DOMAIN` variable of 1.x.
+
 ## [2.2.0] — 2026-12-24
 
 Live GitLab pipelines, a choice of branches for every chat, and webhooks that the bot sets up itself.
@@ -490,7 +528,8 @@ FreeBSD (amd64, arm64).
 - Wrong IP from VPN in `/connect` output
 - HTML parsing error in `/help` (unsupported `<url>` tag)
 
-[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0

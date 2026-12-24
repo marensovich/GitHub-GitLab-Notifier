@@ -1,7 +1,7 @@
 # GitHub-GitLab Notifier
 
 [![CI](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml/badge.svg)](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml)
-[![Release v2.2.0](https://img.shields.io/badge/release-v2.2.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.2.0)
+[![Release v2.3.0](https://img.shields.io/badge/release-v2.3.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.3.0)
 [![Docker](https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64%20%7C%20armv7-2496ED?logo=docker&logoColor=white)](https://github.com/marensovich/GitHub-GitLab-Notifier/pkgs/container/github-gitlab-notifier)
 ![Go](https://img.shields.io/badge/go-%2300ADD8.svg?logo=go&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?logo=telegram&logoColor=white)
@@ -153,6 +153,9 @@ Each run attempt updates one message with job statuses, durations and a link to 
 Job state is saved with the webhook before sending, so failed sends and restarts do not lose it;
 late events cannot move a completed run or job back to queued/running. A rerun creates a new
 message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
+Messengers do not notify about edits, so a failed run (also one that timed out or could not start) posts a short
+"Workflow failed" reply to its message as well. It names up to five failed jobs when **Workflow jobs** are enabled.
+Other results only update the message.
 The bot can [create the webhook itself](#5-add-the-webhook) with all the events it needs.
 
 ### GitLab (`X-Gitlab-Event`)
@@ -477,7 +480,7 @@ docker run -d --name notifier --restart unless-stopped \
 | Tag               | What                                                         |
 |:------------------|:-------------------------------------------------------------|
 | `latest`          | Latest stable release                                        |
-| `2.2`, `2.2.0`    | A minor line (gets patch updates) or an exact version        |
+| `2.3`, `2.3.0`    | A minor line (gets patch updates) or an exact version        |
 | `edge`            | Latest `development` build — may be unstable                 |
 
 The database is stored in the `/data` volume. Logs: `docker compose logs -f`. Update: `docker compose pull &&
@@ -541,6 +544,7 @@ A chat gets events of all branches until it chooses some for a repository:
 
 ```text
 /branches https://github.com/octo/hello main release/*   only these branches
+/branches https://github.com/octo/hello !dependabot/*    all except these
 /branches https://github.com/octo/hello                  show the filter
 /branches https://github.com/octo/hello all              all branches again
 ```
@@ -555,6 +559,9 @@ repository, and `/status` shows it.
 | pull/merge request cards and replies    | the target branch                                   |
 | issues, comments, releases, tag pushes, stars, personal DMs | not filtered                    |
 
+- `!` excludes branches and can follow other patterns: `release/* !release/old`. An exclusion always wins, and it also
+  hides pull/merge requests **from** that branch: `!dependabot/*` hides the bot's pushes, CI and pull requests, and
+  `!dev` hides a pull request from `dev` into `main`. Branches of forks do not count here.
 - With the filter `main`, CI that runs on the branch of a pull or merge request is not shown.
 - GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. For
   forks it gives only the branch name, so CI of a pull request from a fork's `main` passes the filter `main`.
@@ -675,7 +682,7 @@ then go to <http://localhost:8081>.
 everything works, `503` when a check fails:
 
 ```json
-{"status":"ok","version":"v2.2.0","uptime_seconds":3600,
+{"status":"ok","version":"v2.3.0","uptime_seconds":3600,
  "checks":{"db":{"ok":true},"telegram":{"ok":true},"discord":{"ok":true}}}
 ```
 
@@ -685,7 +692,7 @@ at most once every 30 seconds, so frequent health checks never flood the messeng
 error, for example:
 
 ```json
-{"status":"fail","version":"v2.2.0","uptime_seconds":900,
+{"status":"fail","version":"v2.3.0","uptime_seconds":900,
  "checks":{"db":{"ok":true},"telegram":{"ok":false,"error":"no successful Telegram API call for 4m0s: ..."}}}
 ```
 

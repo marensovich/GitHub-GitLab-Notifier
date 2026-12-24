@@ -2,6 +2,8 @@ package liveci
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -127,4 +129,16 @@ func FailedJobs(s State) []string {
 		}
 	}
 	return names
+}
+
+// maxFailedJobs is how many failed jobs a reply names.
+const maxFailedJobs = 5
+
+// FailedJobsText is the list of failed jobs for a reply, "" for none.
+func FailedJobsText(s State) string {
+	names := FailedJobs(s)
+	if more := len(names) - maxFailedJobs; more > 0 {
+		names = append(names[:maxFailedJobs], fmt.Sprintf("+%d", more))
+	}
+	return strings.Join(names, ", ")
 }

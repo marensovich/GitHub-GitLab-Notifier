@@ -27,11 +27,18 @@ release branches. Each chat can now limit a repository to some branches.
 - An event of a filtered kind whose branch is unknown is sent: a filter must not lose events silently.
 - A chat that is subscribed and is also somebody's DM still gets the personal message when the filter drops the event.
 
+### Exclusions (added 2026-12-25 for the next release)
+
+- `!pattern` excludes branches. Exclusions win whatever the order; without other patterns the rest of the branches pass.
+- An exclusion is also compared with the source branch of a pull/merge request, unless it is in a fork. Comparing only
+  the target would hide the pushes of `dependabot/*` but not its pull requests, which are the noise.
+- A filter whose exclusions leave none of its patterns is rejected.
+
 ## Approaches considered
 
 1. **A command with a list of patterns (chosen).** The same in all messengers.
 2. Buttons in `/configure`: no way to type a pattern, and the bot does not know the branches.
-3. Exclusions as well: more flexible, harder to explain. Can be added to the same command later.
+3. Exclusions as well: more flexible, harder to explain. Added later, see above.
 
 ## Plan
 

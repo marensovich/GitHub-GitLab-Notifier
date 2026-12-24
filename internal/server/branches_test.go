@@ -103,3 +103,25 @@ func TestBranchFilterAndMergeRequestJobs(t *testing.T) {
 		t.Errorf("sent to chat %s, want the one that follows feature", got)
 	}
 }
+
+// Excluding a bot's branches hides its pushes and its pull requests alike.
+func TestExcludedBranchHidesItsPullRequests(t *testing.T) {
+	e := newEnv(t, Config{})
+	d := e.chat(t, 200, "en")
+	e.connect(t, d, "https://github.com/octo/hello", "")
+	e.filter(t, d, "!dependabot/*")
+	pr := func(number int, branch string) string {
+		return fmt.Sprintf(`{"action":"opened","pull_request":{"number":%d,"title":"Bump","html_url":"https://github.com/octo/hello/pull/%d","user":{"login":"dev"},`+
+			`"head":{"ref":%q,"repo":{"full_name":"octo/hello"}},"base":{"ref":"main","repo":{"full_name":"octo/hello"}}},%s}`, number, number, branch, repoJSON(false))
+	}
+	e.post(t, ghHeaders("push"), pushTo("refs/heads/dependabot/go/x"))
+	e.post(t, ghHeaders("pull_request"), pr(1, "dependabot/go/x"))
+	if got := e.sent(); len(got) != 0 {
+		t.Fatalf("excluded branch was sent: %+v", got)
+	}
+	e.post(t, ghHeaders("push"), pushTo("refs/heads/feature"))
+	e.post(t, ghHeaders("pull_request"), pr(2, "feature"))
+	if got := e.sent(); len(got) != 2 {
+		t.Fatalf("sent %+v, want the push and the pull request", got)
+	}
+}

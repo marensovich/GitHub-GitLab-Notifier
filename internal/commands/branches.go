@@ -64,10 +64,15 @@ func (c *Core) subscription(r *request, url string) (*storage.Repo, error) {
 
 // branchList shows a filter as HTML.
 func branchList(lang i18n.Lang, filter string) string {
-	if filter == "" {
-		return i18n.T(lang, i18n.MsgBranchesAll)
+	included, excluded := branches.Split(filter)
+	list := i18n.T(lang, i18n.MsgBranchesAll)
+	if len(included) > 0 {
+		list = html.EscapeString(strings.Join(included, ", "))
 	}
-	return html.EscapeString(strings.Join(strings.Fields(filter), ", "))
+	if len(excluded) > 0 {
+		list += i18n.Tf(lang, i18n.MsgBranchesExcept, html.EscapeString(strings.Join(excluded, ", ")))
+	}
+	return list
 }
 
 // cutText shortens s to n characters.

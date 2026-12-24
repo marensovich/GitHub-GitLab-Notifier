@@ -107,6 +107,7 @@ const (
 	MsgBranchesSaved               = "branches_saved"
 	MsgBranchesInvalid             = "branches_invalid"
 	MsgBranchesAll                 = "branches_all"
+	MsgBranchesExcept              = "branches_except"
 	MsgStatusNoRepos               = "status_no_repos"
 	MsgStatusVersion               = "status_version"
 	MsgLangUsage                   = "lang_usage"
@@ -221,6 +222,7 @@ const (
 	MsgCIAllowedFailure = "ci_allowed_failure"
 	MsgPipelineFailed   = "pipeline_failed"
 	MsgPipelineFixed    = "pipeline_fixed"
+	MsgWorkflowFailed   = "workflow_failed"
 	MsgBtnFailedJob     = "btn_failed_job"
 
 	// Notification layout: field labels, sections and buttons

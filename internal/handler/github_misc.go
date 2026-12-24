@@ -5,6 +5,7 @@ import (
 	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/internal/platform"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -252,6 +253,37 @@ func (h *GitHubWorkflowRunHandler) Handle(lang i18n.Lang, payload []byte) (notif
 	})
 	n.Final = true
 	return n, nil
+}
+
+// Card is the live message of the run. Messengers do not notify about edits,
+// so a failure is also a reply. A run that only waits for an approval
+// (action_required) has not failed.
+func (h *GitHubWorkflowRunHandler) Card(lang i18n.Lang, payload []byte) (*Card, error) {
+	n, err := h.Handle(lang, payload)
+	if errors.Is(err, ErrSkip) || err == nil && !liveci.Has(n) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	state, err := liveci.Read(n)
+	if err != nil {
+		return nil, err
+	}
+	c := &Card{Notification: n, ReplyOnNewResult: true}
+	if state.Run.Status == "completed" {
+		switch state.Run.Conclusion {
+		case "failure", "timed_out", "startup_failure":
+			c.Reply = &notify.Notification{
+				Compact: true,
+				Heading: i18n.T(lang, i18n.MsgWorkflowFailed),
+				Item:    n.Item,
+				Actor:   n.Actor,
+				Time:    n.Time,
+			}
+		}
+	}
+	return c, nil
 }
 
 // ─── CI helpers shared with GitLab pipelines ───

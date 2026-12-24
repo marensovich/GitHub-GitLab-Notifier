@@ -312,12 +312,15 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		if card != nil && card.ChatID == to.ChatID {
 			to.ThreadID, to.ReplyTo = card.ThreadID, card.MessageID
 		}
+		if card != nil && p.OnNewResult && p.N.Quote == "" {
+			p.N.Quote = failedJobs(card.State)
+		}
 	}
 	// at is where the message is after delivery. A message with replies is edited
 	// where it was posted, whatever thread the chat uses for such events now.
 	at := to
 	editAt := func(to messenger.Target) messenger.Target {
-		if repliedTo(p.N) && previous != nil {
+		if aggregated(p.N) && previous != nil {
 			to.ThreadID = previous.ThreadID
 		}
 		return to
@@ -349,7 +352,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		if editor, ok := o.editorFor(m, editAt(to), previous); ok {
 			edited, at = true, editAt(to)
 			atts, err := editor.EditNotification(ctx, at, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
-			if repliedTo(p.N) && messenger.Classify(err) == messenger.ClassThreadNotFound {
+			if aggregated(p.N) && messenger.Classify(err) == messenger.ClassThreadNotFound {
 				err = messenger.ErrMessageNotFound // the card went with its thread
 			}
 			if !errors.Is(err, messenger.ErrMessageNotFound) {

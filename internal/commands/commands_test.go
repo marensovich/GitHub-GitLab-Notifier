@@ -395,6 +395,21 @@ func TestConnectNewRepo(t *testing.T) {
 	}
 }
 
+// The hint names the setting of config.yaml, not the variables of 1.x.
+func TestConnectWithoutPublicURL(t *testing.T) {
+	for _, lang := range []string{"en", "ru"} {
+		e := newEnv(t, telegramCaps)
+		e.cfg.Server.PublicURL, e.cfg.Defaults.Language = "", lang
+		text := e.run(in("/connect " + repo))
+		if !strings.Contains(text, "server.public_url") || strings.Contains(text, "DOMAIN") {
+			t.Errorf("%s hint: %s", lang, text)
+		}
+		if r, _ := e.store.FindRepo(repo); r != nil {
+			t.Errorf("%s: repository stored without an address", lang)
+		}
+	}
+}
+
 func TestConnectAgainShowsSameSecret(t *testing.T) {
 	e := newEnv(t, telegramCaps)
 	e.run(in("/connect " + repo))
@@ -624,6 +639,25 @@ func TestMakeThread(t *testing.T) {
 	}
 	if e.store.ThreadFor(d.ID, storage.GeneralRoute) != general {
 		t.Errorf("general route %q", e.store.ThreadFor(d.ID, storage.GeneralRoute))
+	}
+}
+
+func TestBranchesExcept(t *testing.T) {
+	e := newEnv(t, telegramCaps)
+	e.run(in("/connect " + repo))
+	for args, want := range map[string]string{
+		"!dependabot/*":        "all branches, except dependabot/*",
+		"release/* !a&b !beta": "release/*, except a&amp;b, beta",
+	} {
+		if got := e.run(in("/branches " + repo + " " + args)); !strings.Contains(got, want) {
+			t.Errorf("%s: %s", args, got)
+		}
+		if got := e.run(in("/status")); !strings.Contains(got, want) {
+			t.Errorf("status of %s: %s", args, got)
+		}
+	}
+	if got := e.run(in("/branches " + repo + " main !main")); !strings.Contains(got, "main !main") || !strings.Contains(got, "❌") {
+		t.Errorf("a filter that drops everything was accepted: %s", got)
 	}
 }
 
