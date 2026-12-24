@@ -35,8 +35,8 @@ release branches. Each chat can now limit a repository to some branches.
 
 ## Plan
 
-- [ ] `internal/branches`: `Parse`, `Match`, `Of(platform, event, payload)`.
-- [ ] `storage`: migration 0011 `subscriptions.branches`; `SetBranchFilter`, `BranchFilters`.
-- [ ] `internal/server`: skip filtered subscriptions in `items`.
-- [ ] `/branches`, `/status`, Discord options, both locales.
-- [ ] README, ARCHITECTURE, CHANGELOG; the full suite; review of the diff.
+- [x] `internal/branches`: `Parse`, `Match`, `Of(platform, event, payload)`.
+- [x] `storage`: migration 0011 `subscriptions.branches`; `SetBranchFilter`, `BranchFilters`.
+- [x] `internal/server`: skip filtered subscriptions in `items`.
+- [x] `/branches`, `/status`, Discord options, both locales.
+- [x] README, ARCHITECTURE, CHANGELOG; the full suite; review of the diff.

@@ -626,3 +626,49 @@ func TestMakeThread(t *testing.T) {
 		t.Errorf("general route %q", e.store.ThreadFor(d.ID, storage.GeneralRoute))
 	}
 }
+
+func TestBranches(t *testing.T) {
+	e := newEnv(t, telegramCaps)
+	const url = "https://github.com/acme/api"
+	if got := e.run(in("/branches")); !strings.Contains(got, "/branches") {
+		t.Errorf("usage: %q", got)
+	}
+	if got := e.run(in("/branches " + url + " main")); !strings.Contains(got, "not connected") {
+		t.Errorf("new chat: %q", got)
+	}
+	e.run(in("/connect " + url))
+	if got := e.run(in("/branches " + url)); !strings.Contains(got, "all branches") {
+		t.Errorf("no filter: %q", got)
+	}
+	filter := func() string {
+		repo, _ := e.store.FindRepo(url)
+		all, err := e.store.BranchFilters(repo.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all[e.dest(t, "-100").ID]
+	}
+	if got := e.run(in("/branches github.com/acme/api main release/* a&b")); !strings.Contains(got, "main, release/*, a&amp;b") || filter() != "main release/* a&b" {
+		t.Errorf("set: %q, stored %q", got, filter())
+	}
+	if got := e.run(in("/branches " + url)); !strings.Contains(got, "main, release/*") {
+		t.Errorf("show: %q", got)
+	}
+	if got := e.run(in("/status")); !strings.Contains(got, "main, release/*") {
+		t.Errorf("status: %q", got)
+	}
+	if got := e.run(in("/branches " + url + " bad:name")); !strings.Contains(got, "bad:name") || filter() != "main release/* a&b" {
+		t.Errorf("invalid: %q, stored %q", got, filter())
+	}
+	other := in("/branches " + url + " dev")
+	other.ChatID = "-200"
+	if got := e.run(other); !strings.Contains(got, "not connected") {
+		t.Errorf("other chat: %q", got)
+	}
+	if got := e.run(in("/branches " + url + " all")); !strings.Contains(got, "all branches") || filter() != "" {
+		t.Errorf("reset: %q, stored %q", got, filter())
+	}
+	if got := e.run(in("/status")); strings.Contains(got, "🌿") {
+		t.Errorf("status without a filter: %q", got)
+	}
+}

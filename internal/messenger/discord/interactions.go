@@ -364,6 +364,10 @@ var commandOptions = map[string][]optionDef{
 	"disconnect": {
 		{Name: "url", Required: true, EN: "Repository URL", RU: "Ссылка на репозиторий"},
 	},
+	"branches": {
+		{Name: "url", Required: true, EN: "Repository URL", RU: "Ссылка на репозиторий"},
+		{Name: "branches", EN: "For example: main release/* — or all; empty shows the current filter", RU: "Например: main release/* — или all; пусто — показать текущий фильтр"},
+	},
 	"lang": {
 		{Name: "code", EN: "Language code: en or ru", RU: "Код языка: en или ru"},
 	},

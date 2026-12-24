@@ -120,6 +120,7 @@ func (r *recorder) Commands(lang i18n.Lang) []messenger.CommandInfo {
 		{Name: "status", Description: string(lang) + " status"},
 		{Name: "connect", Description: string(lang) + " connect"},
 		{Name: "disconnect", Description: string(lang) + " disconnect"},
+		{Name: "branches", Description: string(lang) + " branches"},
 		{Name: "lang", Description: string(lang) + " lang"},
 	}
 }
@@ -375,7 +376,7 @@ func TestRegisterCommands(t *testing.T) {
 	}
 	raw, _ := json.Marshal(put.Body["__array"])
 	_ = json.Unmarshal(raw, &cmds)
-	if len(cmds) != 4 {
+	if len(cmds) != 5 {
 		t.Fatalf("commands %s", raw)
 	}
 	byName := map[string]int{}
@@ -395,6 +396,9 @@ func TestRegisterCommands(t *testing.T) {
 			s = append(s, o.Name+r)
 		}
 		return strings.Join(s, ",")
+	}
+	if opts("branches") != "url!,branches" {
+		t.Errorf("branches options: %q", opts("branches"))
 	}
 	if opts("connect") != "url!,secret" || opts("disconnect") != "url!" || opts("lang") != "code" || opts("status") != "" {
 		t.Errorf("options: connect %q disconnect %q lang %q status %q", opts("connect"), opts("disconnect"), opts("lang"), opts("status"))

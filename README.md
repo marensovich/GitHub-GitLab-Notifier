@@ -153,7 +153,7 @@ Each run attempt updates one message with job statuses, durations and a link to 
 Job state is saved with the webhook before sending, so failed sends and restarts do not lose it;
 late events cannot move a completed run or job back to queued/running. A rerun creates a new
 message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
-Subscription branch filters and automatic webhook registration are tracked separately (NTF-33/NTF-71).
+Automatic webhook registration is tracked separately (NTF-71).
 
 ### GitLab (`X-Gitlab-Event`)
 
@@ -505,6 +505,7 @@ Pre-built binaries for Linux, macOS, Windows and FreeBSD are attached to every
 | `/configure`          | Set up topics (forums) and the message look with buttons; run again to change |
 | `/connect <url>`      | Connect a repository: returns webhook URL, secret and instructions |
 | `/disconnect <url>`   | Disconnect a repository from this chat                            |
+| `/branches <url> [branches]` | Limit a repository to some branches in this chat, see [Branch filters](#branch-filters) |
 | `/status`             | Chat settings, topics, connected repositories, version            |
 | `/lang en` / `/lang ru` | Change the language of this chat                                |
 | `/link github <token>` / `/link gitlab <token> [host]` | Link your account for [personal DMs](#-personal-dms) |
@@ -514,6 +515,31 @@ Pre-built binaries for Linux, macOS, Windows and FreeBSD are attached to every
 
 The commands also appear in Telegram's **Menu** button. In Discord they are slash commands; in MAX they are typed
 as messages.
+
+### Branch filters
+
+A chat gets events of all branches until it chooses some for a repository:
+
+```text
+/branches https://github.com/octo/hello main release/*   only these branches
+/branches https://github.com/octo/hello                  show the filter
+/branches https://github.com/octo/hello all              all branches again
+```
+
+`*` stands for any part of a name, slashes included; names are case-sensitive. The filter belongs to one chat and one
+repository, and `/status` shows it.
+
+| Event                                   | Compared branch                                     |
+|:----------------------------------------|:----------------------------------------------------|
+| push, branch created or deleted         | the branch                                          |
+| CI                                      | the branch it runs on                               |
+| pull/merge request cards and replies    | the target branch                                   |
+| issues, comments, releases, tag pushes, stars, personal DMs | not filtered                    |
+
+- With the filter `main`, CI that runs on the branch of a pull request is not shown.
+- GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. It names only
+  the branch for forks too, so CI of a pull request from a fork's `main` passes the filter `main`.
+- A filter applies to new events: a message posted earlier stays as it is.
 
 ---
 
@@ -767,6 +793,7 @@ proxies everything).
 ├── internal/
 │   ├── config/                # config.yaml loading, ${VAR} expansion, 1.x .env conversion
 │   ├── commands/              # chat commands and buttons, the same for every messenger
+│   ├── branches/              # branch filters of subscriptions
 │   ├── dispatcher/            # routes an event to its handler
 │   ├── handler/               # one handler per GitHub/GitLab event → notify.Notification
 │   │   └── testdata/          # payload fixtures + .golden messages (<platform>/<event>/<case>)
@@ -800,7 +827,7 @@ SQLite file (`storage.path`, default `data/notifier.db`), upgraded automatically
 | `repos_v2`      | Connected repositories and their secrets                       |
 | `destinations`  | Chats per messenger: language, look, topics on/off, inactive   |
 | `threads`, `routes` | Topics/posts of a chat and which event category goes where |
-| `subscriptions` | Which chat gets which repository                               |
+| `subscriptions` | Which chat gets which repository and branches                  |
 | `outbox`        | The send queue                                                 |
 | `messages`      | Event keys, sent message IDs and accumulated state for edits   |
 | `outbox_deliveries` | Webhooks represented by each queued snapshot              |

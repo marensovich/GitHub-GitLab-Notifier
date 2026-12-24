@@ -11,11 +11,17 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - On GitLab, enable **Job events** next to **Pipeline events** in the webhook to see jobs progress. Without them the
   message changes only when the status of the whole pipeline does.
 
+- Back up the database (`notifier db backup <path>`); it is migrated on first start. Existing subscriptions keep getting
+  all branches.
+
 ### Added
 
 - Live GitLab pipelines: one message per pipeline shows its status, jobs and duration, and is edited while it runs and
   when a job is retried. Jobs that wait for a manual start and failures that are allowed are marked.
 - A short reply when a GitLab pipeline fails, naming the failed jobs, and when it passes after a failure.
+
+- `/branches <url> main release/*` limits a repository to some branches in one chat: pushes, CI and pull/merge requests
+  (by target branch). `/branches <url> all` removes the filter, and `/status` shows it.
 
 ### Changed
 

@@ -34,6 +34,7 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 | `internal/messenger` | The adapter interface (`Messenger`, `Caps`, `Command`, `Press`, `Reply`) and the error classes every adapter maps its errors to |
 | `internal/messenger/{telegram,discord,max}` | Rendering, sending, receiving updates, permissions and health for one messenger |
 | `internal/commands` | Every chat command and button, written once against `messenger.Messenger` |
+| `internal/branches` | Branch filters of subscriptions: patterns and the branch an event is about |
 | `internal/personal` | Who an event concerns (reviewers, assignees, mentions, pipeline author) and the `/link` token check |
 | `storage` | SQLite access and the numbered migrations in `storage/migrations` |
 | `internal/web` | The read-only panel |
@@ -48,6 +49,7 @@ GitHub / GitLab ──► server ──► dispatcher ──► handler ──�
 - **Thread** and **route** (`threads`, `routes`): a topic (Telegram) or forum post (Discord) of a destination,
   and which event category goes to which thread.
 - **Subscription** (`subscriptions`): a repository posts to a destination. One repository can have many.
+  `branches` limits it to some branches; `internal/branches` finds the branch of an event, and events without one pass.
 - **Outbox item** (`outbox`): one message for one destination: the notification with its look and language, the
   thread it should go to, the attempt count, the next attempt time, the last error and the state (`pending`,
   `sending`, `done`, `dead`).
