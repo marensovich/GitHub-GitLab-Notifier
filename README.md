@@ -324,8 +324,8 @@ over HTTPS, so `server.public_url` must be reachable from the internet.
 6. Invite the bot with the link from the log (`🔗 Discord: invite the bot with …`). It asks for: view channels,
    send messages, embed links, read message history, create public threads and send messages in threads.
 
-Commands are slash commands (`/connect`, `/configure`, `/status`, …) and work in server channels only. Only the
-person who typed a command sees the answer. `/configure` needs the **Manage Channels** permission.
+Commands are slash commands (`/connect`, `/configure`, `/status`, …) and work in server channels; `/webhook`,
+`/link`, `/unlink` and `/me` also work in the bot's DM. Only the person who typed a command sees the answer. `/configure` needs the **Manage Channels** permission.
 
 In a **forum channel** every category of events gets its own post, created by `/configure` (type it inside any
 post of the forum); a post that is deleted is created again with the next event. In a text channel everything
