@@ -164,7 +164,7 @@ The bot can [create the webhook itself](#5-add-the-webhook) with all the events 
 |:----------------------------------------------|:--------------------------------------------------|:-----------------|
 | `Push Hook`                                   | new commits, branch created/deleted               | 🚀 Pushes        |
 | `Tag Push Hook`                               | tag created/deleted                               | 🚀 Pushes        |
-| `Merge Request Hook`                          | opened (incl. draft), closed, merged, reopened, approved; other updates and approvals update the card | 🔀 Pull Requests |
+| `Merge Request Hook`                          | opened (incl. draft), closed, merged, reopened, approved, changes requested; other updates and approvals update the card | 🔀 Pull Requests |
 | `Issue Hook`, `Confidential Issue Hook`       | opened, closed, reopened                          | 🐛 Issues        |
 | `Note Hook`, `Confidential Note Hook`         | comment on an issue, merge request or commit      | 🐛 Issues        |
 | `Pipeline Hook`                               | live message of the pipeline: queued, running, waiting for a manual start, success, failed, canceled | ⚙️ CI/CD         |
@@ -191,7 +191,7 @@ to the card:
 |:-------------------------------------------------------------------|:-------|:----------------------------|
 | merged, closed, reopened                                           | reply  | reply                       |
 | approved                                                           | reply  | reply, once fully approved  |
-| changes requested                                                  | reply  | not supported               |
+| changes requested                                                  | reply  | reply, GitLab 19.3 or newer |
 | ready for review                                                   | reply  | card only                   |
 | new commits, title or branch edits, back to draft                  | card only | card only                |
 | review dismissed or approval revoked, one of several approvals     | card only | card only                |

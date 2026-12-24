@@ -6,6 +6,11 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Merge request cards show who requested changes, with a reply in the chat. This needs GitLab 19.3 or newer: older
+  versions do not send it to webhooks.
+
 ## [2.3.0] — 2026-12-25
 
 Failed GitHub Actions runs are announced in the chat, and branch filters can exclude branches.
