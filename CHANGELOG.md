@@ -6,6 +6,22 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Upgrading
+
+- On GitLab, enable **Job events** next to **Pipeline events** in the webhook to see jobs progress. Without them the
+  message changes only when the status of the whole pipeline does.
+
+### Added
+
+- Live GitLab pipelines: one message per pipeline shows its status, jobs and duration, and is edited while it runs and
+  when a job is retried. Jobs that wait for a manual start and failures that are allowed are marked.
+- A short reply when a GitLab pipeline fails, naming the failed jobs, and when it passes after a failure.
+
+### Changed
+
+- GitLab pipelines are posted when they are created, not when they finish. With `outbox.edit_max_age_days: 0` only
+  finished pipelines are posted, as before. Personal messages about failed pipelines do not change.
+
 ## [2.1.0] — 2026-12-24
 
 Pull and merge requests become live cards: one message per request that is updated in place, with a short reply

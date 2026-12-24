@@ -25,9 +25,10 @@ happens in your repo.
 
 Running → final result. Captured in a real Telegram forum using signed demo webhooks and the published RC binary.
 
-- 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
+- 🔔 **21 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
-- ♻️ **Live GitHub CI**: job progress, final results and durations update one message per run attempt
+- ♻️ **Live CI**: job progress, final results and durations update one message per GitHub run attempt or GitLab
+  pipeline; a failed GitLab pipeline also posts a short reply
 - 🔀 **Pull request cards**: one message per pull/merge request, updated in place, with a short reply when it matters
 - 💬 **Three messengers, one bot**: Telegram, Discord and MAX, alone or together; a repository can post to
   several chats
@@ -163,8 +164,19 @@ Subscription branch filters and automatic webhook registration are tracked separ
 | `Merge Request Hook`                          | opened (incl. draft), closed, merged, reopened, approved; other updates and approvals update the card | 🔀 Pull Requests |
 | `Issue Hook`, `Confidential Issue Hook`       | opened, closed, reopened                          | 🐛 Issues        |
 | `Note Hook`, `Confidential Note Hook`         | comment on an issue, merge request or commit      | 🐛 Issues        |
-| `Pipeline Hook`                               | finished pipeline: success, failed, canceled      | ⚙️ CI/CD         |
+| `Pipeline Hook`                               | live message of the pipeline: queued, running, waiting for a manual start, success, failed, canceled | ⚙️ CI/CD         |
+| `Job Hook`                                    | jobs: updates the pipeline message, never posts   | ⚙️ CI/CD         |
 | `Release Hook`                                | release created                                   | 📦 Releases      |
+
+For live GitLab pipelines, enable both **Pipeline events** and **Job events** in the webhook. With Pipeline events
+alone the message changes only when the status of the whole pipeline does.
+
+- One message per pipeline shows its jobs in stage order. Retrying a job updates the same message.
+- Messengers do not notify about edits, so a failed pipeline also posts a short reply that names the failed jobs, and
+  a pipeline that passes after a failure posts "Pipeline fixed". Other results only update the message.
+- A failed job with `allow_failure` is marked and is not named in the reply.
+- Skipped pipelines (`[skip ci]`) post nothing. A child pipeline gets a message of its own.
+- With `outbox.edit_max_age_days: 0` only finished pipelines are posted, each as a new message without replies.
 
 ### Pull request cards
 
@@ -188,7 +200,7 @@ to the card:
 - Comments, and reviews that only comment, are separate messages. Personal messages are not affected.
 - On GitHub, enable both **Pull requests** and **Pull request reviews** in the webhook.
 
-Noisy actions (labels, assignments, issue edits, in-progress pipelines, …) are intentionally skipped.
+Noisy actions (labels, assignments, issue edits, …) are intentionally skipped.
 Events the bot does not know (e.g. `check_suite`, `deployment`) are ignored, so you can safely select
 **"Send me everything"** on GitHub. Set `defaults.notify_unknown_events: true` to get a short message for them
 instead.
@@ -261,7 +273,7 @@ clients show it as an unsupported message. If your chat reads notifications ther
 |:-------------|:----------------------------------------------------------------------------|
 | URL          | URL from `/connect`                                                         |
 | Secret token | secret from `/connect`                                                      |
-| Triggers     | Push, Tag push, Merge request, Issues, Comments, Pipeline, Releases          |
+| Triggers     | Push, Tag push, Merge request, Issues, Comments, Job, Pipeline, Releases     |
 
 GitHub immediately sends a `ping` event — a "Webhook connected" message appears in the chat. 🎉
 

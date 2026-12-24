@@ -109,3 +109,44 @@ func TestKeepOutlivesPrune(t *testing.T) {
 		}
 	}
 }
+
+// A conditional row sees the change made by the aggregate before it and
+// leaves no trace when it is refused.
+func TestConditionalRow(t *testing.T) {
+	s, a, _ := outboxStore(t)
+	schedule := EditSchedule{
+		Now:   func() time.Time { return t0 },
+		Merge: func(old, latest []byte) ([]byte, error) { return []byte(string(old) + "+" + string(latest)), nil },
+	}
+	var seen []string
+	queue := func(id string, ok bool) int {
+		t.Helper()
+		state := aggregated(0)
+		state.DestinationID = a.ID
+		reply := OutboxItem{DestinationID: a.ID, Payload: []byte("reply"), NextAttemptAt: t0, If: func(before, after []byte) (bool, error) {
+			seen = append(seen, string(before)+">"+string(after))
+			return ok, nil
+		}}
+		if _, err := s.EnqueueDeliveryWithEdits(Delivery{DeliveryID: id, Platform: "GitLab", ReceivedAt: t0}, []OutboxItem{state, reply}, schedule); err != nil {
+			t.Fatal(err)
+		}
+		var n int
+		if err := s.db.QueryRow("SELECT COUNT(*) FROM outbox WHERE payload = 'reply'").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := queue("1", false); n != 0 {
+		t.Errorf("refused row queued %d times", n)
+	}
+	if n := queue("2", true); n != 1 {
+		t.Errorf("accepted row queued %d times", n)
+	}
+	if len(seen) != 2 || seen[0] != ">new" || seen[1] != "new>new+new" {
+		t.Errorf("conditions saw %q", seen)
+	}
+	alone := OutboxItem{DestinationID: a.ID, Payload: []byte("x"), NextAttemptAt: t0, If: func(_, _ []byte) (bool, error) { return true, nil }}
+	if _, err := s.EnqueueDelivery(Delivery{DeliveryID: "3", Platform: "GitLab", ReceivedAt: t0}, []OutboxItem{alone}); err == nil {
+		t.Error("condition without an aggregate accepted")
+	}
+}
