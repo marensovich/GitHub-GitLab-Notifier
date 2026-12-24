@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -329,4 +330,44 @@ func (e *env) redeliver(t *testing.T, id string) {
 		t.Fatalf("requeued %d %v", n, err)
 	}
 	e.drain()
+}
+
+// Queue times follow the order in which events are stored, also when two
+// webhooks are handled at once.
+func TestQueueTimesFollowStoredOrder(t *testing.T) {
+	e := newEnv(t, editCaps)
+	start, paused, second := e.now, make(chan struct{}), make(chan struct{})
+	var calls atomic.Int64
+	e.o.clock = func() time.Time {
+		n := calls.Add(1)
+		if n == 1 {
+			close(paused)
+			select {
+			case <-second:
+			case <-time.After(200 * time.Millisecond):
+			}
+		}
+		return start.Add(time.Duration(n) * time.Second)
+	}
+	enqueue := func(id string) {
+		raw, _ := json.Marshal(Payload{N: livepr.Render(i18n.EN, prKey, livepr.State{PR: livepr.PR{Status: livepr.Open}})})
+		if _, err := e.o.EnqueueDelivery(storage.Delivery{DeliveryID: id, Platform: "GitHub", ReceivedAt: start},
+			[]storage.OutboxItem{{DestinationID: e.a.ID, Payload: raw, NextAttemptAt: start}}); err != nil {
+			t.Error(err)
+		}
+	}
+	firstDone := make(chan struct{})
+	go func() { enqueue("1"); close(firstDone) }()
+	<-paused
+	enqueue("2")
+	close(second)
+	<-firstDone
+	it, err := e.store.ClaimNext("telegram", start.Add(time.Hour), nil)
+	if err != nil || it == nil {
+		t.Fatal(it, err)
+	}
+	var p Payload
+	if err := json.Unmarshal(it.Payload, &p); err != nil || !p.QueuedAt.After(start.Add(time.Second)) {
+		t.Errorf("the merged row is as old as its first event: %v %v", p.QueuedAt, err)
+	}
 }

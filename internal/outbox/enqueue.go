@@ -28,6 +28,10 @@ func (o *Outbox) SetEditDebounce(window, maxDelay time.Duration) {
 // EnqueueDelivery annotates editable notifications before storage coalesces
 // them atomically with the webhook journal entry. First sends are immediate.
 func (o *Outbox) EnqueueDelivery(d storage.Delivery, items []storage.OutboxItem) (int64, error) {
+	// Queue times must follow the order in which events are stored: replies
+	// are compared with them.
+	o.queueMu.Lock()
+	defer o.queueMu.Unlock()
 	prepared := append([]storage.OutboxItem(nil), items...)
 	queuedAt := o.clock().UTC().Truncate(time.Millisecond)
 	for i := range prepared {
@@ -147,11 +151,13 @@ func (o *Outbox) refreshPayload(payload []byte, state func(key, scope string) ([
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return payload, nil // send gives up on it with a reason
 	}
-	card := livepr.Has(p.N)
+	card := aggregated(p.N)
 	if !card && p.ReplyKey == "" {
 		return payload, nil
 	}
-	p.QueuedAt = o.clock().UTC().Truncate(time.Millisecond)
+	if !liveci.Has(p.N) {
+		p.QueuedAt = o.clock().UTC().Truncate(time.Millisecond)
+	}
 	if card {
 		scope, err := json.Marshal(p.Member)
 		if err != nil {
@@ -166,14 +172,24 @@ func (o *Outbox) refreshPayload(payload []byte, state func(key, scope string) ([
 			if err := json.Unmarshal(raw, &stored); err != nil {
 				return nil, err
 			}
-			current, err := livepr.Read(stored.N)
-			if err != nil {
+			if p.N, err = currentCard(p, stored.N); err != nil {
 				return nil, err
 			}
-			final := p.N.Final
-			p.N = livepr.Render(p.Lang, p.N.Key, current)
-			p.N.Final = final
 		}
 	}
 	return json.Marshal(p)
+}
+
+// currentCard renders the stored state for the row p.
+func currentCard(p Payload, stored notify.Notification) (notify.Notification, error) {
+	if liveci.Has(p.N) {
+		return liveci.MergeNotification(stored, p.N, p.Lang)
+	}
+	state, err := livepr.Read(stored)
+	if err != nil {
+		return p.N, err
+	}
+	n := livepr.Render(p.Lang, p.N.Key, state)
+	n.Notes, n.Final = p.N.Notes, p.N.Final
+	return n, nil
 }

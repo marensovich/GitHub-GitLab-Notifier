@@ -5,13 +5,19 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"GitHub-GitLab-Notifier/internal/i18n"
 	"GitHub-GitLab-Notifier/internal/notify"
 )
 
-// maxReviewers is how many reviewers a card lists by name.
-const maxReviewers = 10
+// A card lists reviewers by name up to these limits and counts the rest.
+// maxReviewSize keeps the field with its links within Discord's 1024
+// characters.
+const (
+	maxReviewers  = 10
+	maxReviewSize = 900
+)
 
 func heading(pr PR) string {
 	switch {
@@ -72,10 +78,14 @@ func reviewParts(reviews map[string]Review) []notify.Part {
 		}
 	}
 	sort.Slice(shown, func(i, j int) bool { return strings.ToLower(shown[i].Login) < strings.ToLower(shown[j].Login) })
-	more := 0
-	if len(shown) > maxReviewers {
-		more = len(shown) - maxReviewers
-		shown = shown[:maxReviewers]
+	more, size := 0, 0
+	for i, r := range shown {
+		size += utf8.RuneCountInString(r.Login) + utf8.RuneCountInString(r.URL) + len(" · ✅ [@]()")
+		if i == maxReviewers || size > maxReviewSize {
+			more = len(shown) - i
+			shown = shown[:i]
+			break
+		}
 	}
 	var parts []notify.Part
 	for i, r := range shown {

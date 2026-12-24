@@ -143,8 +143,12 @@ func (h *GitHubPullRequestReviewHandler) Card(lang i18n.Lang, payload []byte) (*
 	case dto.Action == "submitted" && review.State == "changes_requested":
 		decision, e.replyKey = livepr.ChangesRequested, i18n.MsgReviewChangesRequested
 	case dto.Action == "dismissed":
-		// submitted_at is when the review was given, not when it was dismissed.
-		e.updateOnly, at = true, pr.UpdatedAt.Time
+		// submitted_at tells which review it is: the person may have given a
+		// newer one since.
+		e.updateOnly, decision = true, livepr.Dismissed
+		if at.IsZero() {
+			at = pr.UpdatedAt.Time
+		}
 	default:
 		return nil, nil
 	}

@@ -82,6 +82,9 @@ type Outbox struct {
 	editDebounce, editMaxDelay time.Duration
 	makeThread                 ThreadMaker
 
+	// queueMu orders the queue times of events; see EnqueueDelivery.
+	queueMu sync.Mutex
+
 	mu      sync.Mutex
 	members map[memberKey]memberAnswer
 }
@@ -536,5 +539,7 @@ func (o *Outbox) count(name string, attempts []notify.Attempt) {
 // RequeueDead sends the dead rows of a delivery again, cards with what is
 // known about the request by now.
 func (o *Outbox) RequeueDead(deliveryRowID int64) (int, error) {
+	o.queueMu.Lock()
+	defer o.queueMu.Unlock()
 	return o.store.RequeueDead(deliveryRowID, o.clock(), o.refreshPayload)
 }

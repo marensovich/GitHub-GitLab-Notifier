@@ -39,7 +39,10 @@ type PR struct {
 	// HasStats is false for events that carry no change counts.
 	HasStats                             bool
 	Additions, Deletions, Files, Commits int
-	Updated                              time.Time
+	// StatsAt is when the counts were current: events without counts inherit
+	// them with their time. Zero means Updated.
+	StatsAt time.Time `json:",omitzero"`
+	Updated time.Time
 }
 
 // Decision is what a reviewer said last.
@@ -51,6 +54,9 @@ const (
 	// Withdrawn is a dismissed review or a revoked approval. It is stored,
 	// not shown, so a late older event cannot bring the review back.
 	Withdrawn Decision = "withdrawn"
+	// Dismissed is a review dismissed on GitHub. Its time is that of the review,
+	// so it hides that review alone and not a newer one by the same person.
+	Dismissed Decision = "dismissed"
 )
 
 type Review struct {
@@ -90,7 +96,7 @@ func Merge(stored, incoming State) State {
 	for _, set := range []map[string]Review{stored.Reviews, incoming.Reviews} {
 		for login, r := range set {
 			login = strings.ToLower(login)
-			if old, ok := reviews[login]; !ok || !r.At.Before(old.At) {
+			if old, ok := reviews[login]; !ok || newerReview(old, r) {
 				reviews[login] = r
 			}
 		}
@@ -104,6 +110,22 @@ func Merge(stored, incoming State) State {
 		}
 	}
 	return State{PR: pr, Reviews: reviews, Reset: incoming.Reset}
+}
+
+func (pr PR) statsTime() time.Time {
+	if pr.StatsAt.IsZero() {
+		return pr.Updated
+	}
+	return pr.StatsAt
+}
+
+// newerReview reports whether r replaces old. The later arrival wins at equal
+// times, except that nothing revives a dismissed review.
+func newerReview(old, r Review) bool {
+	if r.At.Equal(old.At) && old.Decision == Dismissed {
+		return false
+	}
+	return !r.At.Before(old.At)
 }
 
 func storedWins(stored, incoming PR) bool {
@@ -129,8 +151,8 @@ func fillMissing(pr *PR, other PR) {
 	if pr.Author == "" {
 		pr.Author, pr.AuthorURL = other.Author, other.AuthorURL
 	}
-	if !pr.HasStats && other.HasStats {
-		pr.HasStats = true
+	if other.HasStats && (!pr.HasStats || other.statsTime().After(pr.statsTime())) {
+		pr.HasStats, pr.StatsAt = true, other.statsTime()
 		pr.Additions, pr.Deletions, pr.Files, pr.Commits = other.Additions, other.Deletions, other.Files, other.Commits
 	}
 }

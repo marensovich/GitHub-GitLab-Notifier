@@ -123,7 +123,7 @@ func TestReviewCard(t *testing.T) {
 	}
 
 	_, s = cardOf(t, &GitHubPullRequestReviewHandler{}, fmt.Sprintf(ghReview, "dismissed", "dismissed", ""))
-	if r := s.Reviews["anna"]; r.Decision != livepr.Withdrawn || r.At.Hour() != 10 {
+	if r := s.Reviews["anna"]; r.Decision != livepr.Dismissed || r.At.Minute() != 59 {
 		t.Errorf("dismissed review %+v", r)
 	}
 }

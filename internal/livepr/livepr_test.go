@@ -232,3 +232,57 @@ func TestMergeResetWithdrawsEarlierReviews(t *testing.T) {
 		t.Errorf("approval after the reset is lost: %+v", got)
 	}
 }
+
+// A review event inherits the counts, but it does not make them newer.
+func TestMergeLateCountsReplaceInheritedOnes(t *testing.T) {
+	counts := func(additions int, at time.Time) State {
+		return State{PR: PR{Status: Open, Updated: at, HasStats: true, Additions: additions}}
+	}
+	late := reduce(counts(10, t0), review("anna", Approved, t2), counts(120, t1))
+	if late.PR.Additions != 120 || !late.PR.Updated.Equal(t2) {
+		t.Errorf("late counts lost: %+v", late.PR)
+	}
+	if got := reduce(late, counts(50, t0)).PR.Additions; got != 120 {
+		t.Errorf("older counts won: %d", got)
+	}
+}
+
+func TestMergeDismissalIsAboutOneReview(t *testing.T) {
+	first, second := review("anna", ChangesRequested, t1), review("anna", Approved, t2)
+	for _, order := range [][]State{
+		{first, second, review("anna", Dismissed, t1)},
+		{first, review("anna", Dismissed, t1), second},
+	} {
+		if got := reduce(order...).Reviews["anna"].Decision; got != Approved {
+			t.Errorf("dismissing the old review left %q", got)
+		}
+	}
+	for _, order := range [][]State{{second, review("anna", Dismissed, t2)}, {review("anna", Dismissed, t2), second}} {
+		if got := reduce(order...).Reviews["anna"].Decision; got != Dismissed {
+			t.Errorf("dismissed review is %q", got)
+		}
+	}
+}
+
+// Discord allows 1024 characters in a field, links included.
+func TestRenderLongReviewLinksKeepTheCount(t *testing.T) {
+	s := sample()
+	s.Reviews = map[string]Review{}
+	for i := range 12 {
+		login := fmt.Sprintf("developer%02d", i)
+		s.Reviews[login] = Review{Login: login, Decision: Approved,
+			URL: "https://github.com/some-organization/a-rather-long-repository-name/pull/1234#pullrequestreview-1234567890"}
+	}
+	value := fieldOf(Render(i18n.EN, "k", s), "Reviews").Value
+	size, links := 0, 0
+	for _, p := range value {
+		size += len(p.Text)
+		if p.Kind == notify.KindLink {
+			links++
+			size += len(p.URL) + len("[]()")
+		}
+	}
+	if last := value[len(value)-1].Text; size > 1024 || links == 0 || last != fmt.Sprintf(" · +%d", 12-links) {
+		t.Errorf("%d characters, %d links, ends with %q", size, links, last)
+	}
+}

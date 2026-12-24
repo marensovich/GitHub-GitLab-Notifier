@@ -20,6 +20,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
   not shown there any more. Personal messages keep their text.
 - The state of a pull request is kept for 90 days after its last event. The database is migrated on start.
 
+### Fixed
+
+- Redelivering a failed GitHub Actions webhook no longer edits a finished run back to an older status.
+
 ## [2.0.0] — 2026-12-10
 
 Stable 2.0 release: one core for Telegram, Discord and MAX, durable delivery, live GitHub Actions CI and
