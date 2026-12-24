@@ -10,6 +10,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 - Merge request cards show who requested changes, with a reply in the chat. This needs GitLab 19.3 or newer: older
   versions do not send it to webhooks.
+- Messages about finished deployments of GitHub and GitLab: the environment, branch and commit, with links to the site
+  and the log. Webhooks set to send everything start posting them; in others enable **Deployment statuses** (GitHub) or
+  **Deployment events** (GitLab), or run `/webhook` again. Branch filters apply.
 
 ## [2.3.0] — 2026-12-25
 

@@ -25,8 +25,8 @@ happens in your repo.
 
 Running → final result. Captured in a real Telegram forum using signed demo webhooks and the published RC binary.
 
-- 🔔 **21 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
-  releases, CI pipelines, stars, forks
+- 🔔 **23 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
+  releases, CI pipelines, deployments, stars, forks
 - ♻️ **Live CI**: job progress, final results and durations update one message per GitHub run attempt or GitLab
   pipeline; a failed GitLab pipeline also posts a short reply
 - 🔀 **Pull request cards**: one message per pull/merge request, updated in place, with a short reply when it matters
@@ -144,6 +144,7 @@ See [screenshot sources and reproduction steps](images/screenshots/README.md).
 | `release`             | published release / pre-release                                      | 📦 Releases      |
 | `workflow_run`        | GitHub Actions run: requested, in progress, completed                | ⚙️ CI/CD         |
 | `workflow_job`        | jobs: queued, in progress, completed; updates the run message         | ⚙️ CI/CD         |
+| `deployment_status`   | deployment succeeded or failed                                       | ⚙️ CI/CD         |
 | `star`                | starred, unstarred                                                   | ⭐ Stars          |
 | `fork`                | repository forked                                                    | ⭐ Stars          |
 | `ping`                | webhook created (setup confirmation)                                 | General          |
@@ -170,6 +171,7 @@ The bot can [create the webhook itself](#5-add-the-webhook) with all the events 
 | `Pipeline Hook`                               | live message of the pipeline: queued, running, waiting for a manual start, success, failed, canceled | ⚙️ CI/CD         |
 | `Job Hook`                                    | jobs: updates the pipeline message, never posts   | ⚙️ CI/CD         |
 | `Release Hook`                                | release created                                   | 📦 Releases      |
+| `Deployment Hook`                             | deployment succeeded or failed                    | ⚙️ CI/CD         |
 
 For live GitLab pipelines, enable both **Pipeline events** and **Job events** in the webhook. With Pipeline events
 alone the message changes only when the status of the whole pipeline does.
@@ -180,6 +182,13 @@ alone the message changes only when the status of the whole pipeline does.
 - A failed job with `allow_failure` is marked and is not named in the reply.
 - Skipped pipelines (`[skip ci]`) post nothing. A child pipeline gets a message of its own.
 - With `outbox.edit_max_age_days: 0` only finished pipelines are posted, each as a new message without replies.
+
+### Deployments
+
+A finished deployment posts one message with the environment, branch, commit, and links to the site and the log. Other
+states (queued, running, waiting for approval, canceled) are quiet. Enable **Deployment statuses** on GitHub or
+**Deployment events** on GitLab in the webhook. Services that deploy a preview of every branch can be noisy: a
+[branch filter](#branch-filters) such as `main` hides them when they name the branch.
 
 ### Pull request cards
 
@@ -556,6 +565,7 @@ repository, and `/status` shows it.
 |:----------------------------------------|:----------------------------------------------------|
 | push, branch created or deleted         | the branch                                          |
 | CI                                      | the branch it runs on                               |
+| deployments                             | the deployed branch                                 |
 | pull/merge request cards and replies    | the target branch                                   |
 | issues, comments, releases, tag pushes, stars, personal DMs | not filtered                    |
 
@@ -563,7 +573,8 @@ repository, and `/status` shows it.
   hides pull/merge requests **from** that branch: `!dependabot/*` hides the bot's pushes, CI and pull requests, and
   `!dev` hides a pull request from `dev` into `main`. Branches of forks do not count here.
 - With the filter `main`, CI that runs on the branch of a pull or merge request is not shown.
-- GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. For
+- GitHub does not tell a tag from a branch in CI events, and neither platform does in deployments: add a pattern such
+  as `v*` to see those of tags. A deployment of a bare commit is always shown. For
   forks it gives only the branch name, so CI of a pull request from a fork's `main` passes the filter `main`.
 - A filter applies to new events: a message posted earlier stays as it is.
 

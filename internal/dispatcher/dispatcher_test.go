@@ -37,11 +37,11 @@ func TestDispatchNotification(t *testing.T) {
 
 func TestDispatchUnknownNotifies(t *testing.T) {
 	d := NewDispatcher(i18n.EN, true)
-	res := d.Dispatch(i18n.EN, platform.GitHub, "deployment_status", []byte(`{}`))
+	res := d.Dispatch(i18n.EN, platform.GitHub, "check_suite", []byte(`{}`))
 	if res.Skip {
 		t.Fatal("unknown event must notify when notifyUnknown is on")
 	}
-	if !strings.Contains(res.Notification.Heading, "deployment_status") {
+	if !strings.Contains(res.Notification.Heading, "check_suite") {
 		t.Errorf("heading %q does not name the event", res.Notification.Heading)
 	}
 	if strings.Contains(res.Notification.Heading, "<") {
@@ -51,7 +51,7 @@ func TestDispatchUnknownNotifies(t *testing.T) {
 
 func TestDispatchUnknownIgnored(t *testing.T) {
 	d := NewDispatcher(i18n.EN, false)
-	if res := d.Dispatch(i18n.EN, platform.GitHub, "deployment_status", []byte(`{}`)); !res.Skip {
+	if res := d.Dispatch(i18n.EN, platform.GitHub, "check_suite", []byte(`{}`)); !res.Skip {
 		t.Fatalf("want skip, got %+v", res)
 	}
 }

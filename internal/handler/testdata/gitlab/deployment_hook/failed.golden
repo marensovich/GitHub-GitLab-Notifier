@@ -1,0 +1,43 @@
+topic: ci
+
+--- en rich ---
+<h4>❌ Deployment failed</h4>
+<p><b><a href="https://gitlab.example.com/group/app/-/jobs/796">staging</a></b></p>
+<table compact>
+<tr><td>Repository</td><td><a href="https://gitlab.example.com/group/app">group/app</a></td></tr>
+<tr><td>Branch</td><td><code>master</code></td></tr>
+<tr><td>Commit</td><td><a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file</td></tr>
+</table>
+<p><tg-button type="url" style="danger" url="https://gitlab.example.com/group/app/-/jobs/796">Open run</tg-button></p>
+<footer><a href="https://gitlab.example.com/dev1">@dev1</a> · <tg-time unix="1798192800" format="r">2026-12-25 10:00 UTC</tg-time></footer>
+
+--- en classic ---
+❌ Deployment failed
+<b><a href="https://gitlab.example.com/group/app">group/app</a></b>
+
+<b><a href="https://gitlab.example.com/group/app/-/jobs/796">staging</a></b>
+Branch: <code>master</code>
+Commit: <a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file
+👤 <a href="https://gitlab.example.com/dev1">@dev1</a>
+buttons: [Open run](https://gitlab.example.com/group/app/-/jobs/796) danger
+
+--- ru rich ---
+<h4>❌ Деплой упал</h4>
+<p><b><a href="https://gitlab.example.com/group/app/-/jobs/796">staging</a></b></p>
+<table compact>
+<tr><td>Репозиторий</td><td><a href="https://gitlab.example.com/group/app">group/app</a></td></tr>
+<tr><td>Ветка</td><td><code>master</code></td></tr>
+<tr><td>Коммит</td><td><a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file</td></tr>
+</table>
+<p><tg-button type="url" style="danger" url="https://gitlab.example.com/group/app/-/jobs/796">Открыть запуск</tg-button></p>
+<footer><a href="https://gitlab.example.com/dev1">@dev1</a> · <tg-time unix="1798192800" format="r">2026-12-25 10:00 UTC</tg-time></footer>
+
+--- ru classic ---
+❌ Деплой упал
+<b><a href="https://gitlab.example.com/group/app">group/app</a></b>
+
+<b><a href="https://gitlab.example.com/group/app/-/jobs/796">staging</a></b>
+Ветка: <code>master</code>
+Коммит: <a href="https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a> Add new file
+👤 <a href="https://gitlab.example.com/dev1">@dev1</a>
+buttons: [Открыть запуск](https://gitlab.example.com/group/app/-/jobs/796) danger

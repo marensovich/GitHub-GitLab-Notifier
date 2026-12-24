@@ -90,6 +90,21 @@ func TestGitLabHandlers(t *testing.T) {
 			skip:    true,
 		},
 		{
+			fixture:  "gitlab/deployment_hook/success.json",
+			event:    platform.GitLabDeployment,
+			contains: []string{"Deployed", `<a href="https://staging.example.com">staging</a>`, "<code>master</code>", "Add new file", "@dev1"},
+		},
+		{
+			fixture:  "gitlab/deployment_hook/failed.json",
+			event:    platform.GitLabDeployment,
+			contains: []string{"Deployment failed", `<a href="https://gitlab.example.com/group/app/-/jobs/796">staging</a>`},
+		},
+		{
+			fixture: "gitlab/deployment_hook/running.json",
+			event:   platform.GitLabDeployment,
+			skip:    true,
+		},
+		{
 			fixture:  "gitlab/release_hook/create.json",
 			event:    platform.GitLabRelease,
 			contains: []string{"New release", "Release 1.0", "First stable release", "/-/releases/v1.0.0"},

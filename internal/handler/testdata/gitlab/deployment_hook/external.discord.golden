@@ -1,0 +1,63 @@
+--- en ---
+{
+  "embeds": [
+    {
+      "title": "🚢 Deployed · staging",
+      "color": 5793266,
+      "timestamp": "2026-12-25T10:00:00Z",
+      "author": {
+        "name": "group/app",
+        "url": "https://gitlab.example.com/group/app"
+      },
+      "fields": [
+        {
+          "name": "Branch",
+          "value": "`master`",
+          "inline": true
+        },
+        {
+          "name": "Commit",
+          "value": "[279484c](https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468) Add new file"
+        }
+      ],
+      "footer": {
+        "text": "@dev1"
+      }
+    }
+  ],
+  "allowed_mentions": {
+    "parse": []
+  }
+}
+
+--- ru ---
+{
+  "embeds": [
+    {
+      "title": "🚢 Деплой выполнен · staging",
+      "color": 5793266,
+      "timestamp": "2026-12-25T10:00:00Z",
+      "author": {
+        "name": "group/app",
+        "url": "https://gitlab.example.com/group/app"
+      },
+      "fields": [
+        {
+          "name": "Ветка",
+          "value": "`master`",
+          "inline": true
+        },
+        {
+          "name": "Коммит",
+          "value": "[279484c](https://gitlab.example.com/group/app/-/commit/279484c09fbe69ededfced8c1bb6e6d24616b468) Add new file"
+        }
+      ],
+      "footer": {
+        "text": "@dev1"
+      }
+    }
+  ],
+  "allowed_mentions": {
+    "parse": []
+  }
+}

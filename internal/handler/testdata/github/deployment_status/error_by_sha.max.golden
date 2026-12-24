@@ -1,0 +1,17 @@
+--- en ---
+❌ Deployment failed
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://ci.example.com/9">Preview</a></b>
+Commit: <a href="https://github.com/octo/hello/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a>
+👤 <a href="https://github.com/dev">@dev</a>
+[Open run](https://ci.example.com/9)
+
+--- ru ---
+❌ Деплой упал
+<b><a href="https://github.com/octo/hello">octo/hello</a></b>
+
+<b><a href="https://ci.example.com/9">Preview</a></b>
+Коммит: <a href="https://github.com/octo/hello/commit/279484c09fbe69ededfced8c1bb6e6d24616b468">279484c</a>
+👤 <a href="https://github.com/dev">@dev</a>
+[Открыть запуск](https://ci.example.com/9)

@@ -113,6 +113,9 @@ func TestOf(t *testing.T) {
 		{"gitlab job", platform.GitLabJob, `{"ref":"main","tag":false}`, []string{"main"}},
 		{"gitlab tag job", platform.GitLabJob, `{"ref":"v1","tag":true}`, nil},
 		{"merge request job", platform.GitLabJob, `{"ref":"refs/merge-requests/4/head"}`, nil},
+		{"deployment", platform.GitHubDeploymentStatus, `{"deployment":{"ref":"main","sha":"abc"}}`, []string{"main"}},
+		{"deployment of a commit", platform.GitHubDeploymentStatus, `{"deployment":{"ref":"abc","sha":"abc"}}`, nil},
+		{"gitlab deployment", platform.GitLabDeployment, `{"ref":"main"}`, []string{"main"}},
 		{"issue", platform.GitHubIssues, `{"ref":"refs/heads/main"}`, nil},
 		{"bad payload", platform.GitHubPush, `[]`, nil},
 	} {
