@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"GitHub-GitLab-Notifier/internal/liveci"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/storage"
@@ -19,6 +20,21 @@ func (o *Outbox) editorFor(m messenger.Messenger, to messenger.Target, previous 
 // SetEditMaxAge configures the age of a remote message after which an update
 // sends a replacement. Call before Run; zero disables editing.
 func (o *Outbox) SetEditMaxAge(age time.Duration) { o.editMaxAge = age }
+
+// failedJobs names the failed jobs of the run that a sent message shows, for a
+// reply whose own event does not list them: GitHub reports jobs separately.
+// GitLab lists them, and its pipeline may already have run again.
+func failedJobs(state []byte) string {
+	var n notify.Notification
+	if err := json.Unmarshal(state, &n.State); err != nil || !liveci.Has(n) {
+		return ""
+	}
+	s, err := liveci.Read(n)
+	if err != nil || s.Restarts {
+		return ""
+	}
+	return liveci.FailedJobsText(s)
+}
 
 func (o *Outbox) previousMessage(destID int64, p *Payload) (*storage.Message, error) {
 	if p.N.Key == "" {

@@ -9,7 +9,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - A short reply when a GitHub Actions run fails, times out or cannot start: messengers do not notify about the edit
-  of the live message. Each attempt of a run is announced once.
+  of the live message. The reply names the failed jobs, and each attempt of a run is announced once.
 
 ### Changed
 

@@ -3,7 +3,6 @@ package handler
 import (
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 
 	"GitHub-GitLab-Notifier/internal/i18n"
@@ -11,9 +10,6 @@ import (
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/internal/platform"
 )
-
-// maxFailedJobs is how many failed jobs a reply names.
-const maxFailedJobs = 5
 
 // gitlabCIStatus translates a pipeline or job status; ok is false for one
 // the bot does not know.
@@ -107,11 +103,7 @@ func (h *GitLabPipelineHandler) Card(lang i18n.Lang, payload []byte) (*Card, err
 	}
 	switch conclusion {
 	case "failed":
-		names := liveci.FailedJobs(state)
-		if more := len(names) - maxFailedJobs; more > 0 {
-			names = append(names[:maxFailedJobs], fmt.Sprintf("+%d", more))
-		}
-		reply.Heading, reply.Quote = i18n.T(lang, i18n.MsgPipelineFailed), strings.Join(names, ", ")
+		reply.Heading, reply.Quote = i18n.T(lang, i18n.MsgPipelineFailed), liveci.FailedJobsText(state)
 		c.Reply = &reply
 	case "success":
 		reply.Heading = i18n.T(lang, i18n.MsgPipelineFixed)

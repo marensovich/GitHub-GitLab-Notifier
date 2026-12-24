@@ -106,3 +106,39 @@ func TestEveryFailedAttemptIsAnnounced(t *testing.T) {
 		wantText(t, reply, "Workflow failed", fmt.Sprintf("/attempts/%d", attempt))
 	}
 }
+
+func (p *prEnv) workflowJob(t *testing.T, id int, name, conclusion string) {
+	t.Helper()
+	p.github(t, "workflow_job", fmt.Sprintf(`{"action":"completed",%s,"workflow_job":{"id":%d,"run_id":42,"run_attempt":1,"name":%q,"conclusion":%q,`+
+		`"started_at":"2026-12-24T10:00:00Z","completed_at":"2026-12-24T10:01:00Z"}}`, ghRepo, id, name, conclusion))
+}
+
+func TestWorkflowReplyNamesFailedJobs(t *testing.T) {
+	p := newActionsEnv(t)
+	p.workflowRun(t, "requested", "", 1)
+	p.drain(time.Second)
+	p.workflowJob(t, 1, "lint", "success")
+	p.workflowJob(t, 2, "unit <linux>", "failure")
+	p.workflowRun(t, "completed", "failure", 1)
+	// GitHub does not promise the order: this job is told after its run.
+	p.workflowJob(t, 3, "e2e", "timed_out")
+	p.drain(time.Minute)
+	reply := text(p.sent[len(p.sent)-1])
+	wantText(t, reply, "Workflow failed", "e2e, unit &lt;linux&gt;")
+	if len(p.sent) != 2 || strings.Contains(reply, "lint") {
+		t.Fatalf("%d sent, reply: %s", len(p.sent), reply)
+	}
+}
+
+func TestWorkflowReplyNamesFewJobs(t *testing.T) {
+	p := newActionsEnv(t)
+	p.workflowRun(t, "requested", "", 1)
+	p.drain(time.Second)
+	for i := 1; i <= 7; i++ {
+		p.workflowJob(t, i, fmt.Sprintf("job-%d", i), "failure")
+	}
+	p.workflowRun(t, "completed", "failure", 1)
+	p.drain(time.Minute)
+	reply, _ := p.last(t, 2, 1)
+	wantText(t, reply, "job-1, job-2, job-3, job-4, job-5, +2")
+}

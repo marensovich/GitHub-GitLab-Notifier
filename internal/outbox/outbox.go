@@ -312,6 +312,9 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		if card != nil && card.ChatID == to.ChatID {
 			to.ThreadID, to.ReplyTo = card.ThreadID, card.MessageID
 		}
+		if card != nil && p.OnNewResult && p.N.Quote == "" {
+			p.N.Quote = failedJobs(card.State)
+		}
 	}
 	// at is where the message is after delivery. A message with replies is edited
 	// where it was posted, whatever thread the chat uses for such events now.

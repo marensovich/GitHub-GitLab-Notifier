@@ -154,7 +154,8 @@ Job state is saved with the webhook before sending, so failed sends and restarts
 late events cannot move a completed run or job back to queued/running. A rerun creates a new
 message with a link to that attempt. Existing edit age, debounce and rate limits still apply.
 Messengers do not notify about edits, so a failed run (also one that timed out or could not start) posts a short
-"Workflow failed" reply to its message as well. Other results only update the message.
+"Workflow failed" reply to its message as well. It names up to five failed jobs when **Workflow jobs** are enabled.
+Other results only update the message.
 The bot can [create the webhook itself](#5-add-the-webhook) with all the events it needs.
 
 ### GitLab (`X-Gitlab-Event`)
