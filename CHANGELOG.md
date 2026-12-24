@@ -6,6 +6,29 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-25
+
+Messages about finished deployments, and requested changes on GitLab merge request cards.
+
+### Upgrading from 2.3
+
+- No configuration changes and no database migration.
+- GitHub webhooks set to **Send me everything** start posting deployments after the upgrade. In other webhooks enable
+  **Deployment statuses** (GitHub) or **Deployment events** (GitLab), or run `/webhook` again.
+- For an existing systemd installation:
+
+  ```bash
+  curl -fsSL https://github.com/marensovich/GitHub-GitLab-Notifier/releases/download/v2.4.0/install.sh -o install-2.4.0.sh
+  sudo bash install-2.4.0.sh update --version v2.4.0
+  ```
+- Docker image: `ghcr.io/marensovich/github-gitlab-notifier:2.4.0` (also published as `:2.4` and `:latest`).
+
+### Validation and scope
+
+- The changes are covered by automated tests with payloads written from the documentation of GitHub and GitLab. They
+  have not been tested with the real GitHub or GitLab or in a live Telegram, Discord or MAX chat; the same is still
+  true of the features of 2.2.0 and 2.3.0.
+
 ### Added
 
 - Merge request cards show who requested changes, with a reply in the chat. This needs GitLab 19.3 or newer: older
@@ -13,6 +36,10 @@ and the project follows [Semantic Versioning](https://semver.org/).
 - Messages about finished deployments of GitHub and GitLab: the environment, branch and commit, with links to the site
   and the log. Webhooks set to send everything start posting them; in others enable **Deployment statuses** (GitHub) or
   **Deployment events** (GitLab), or run `/webhook` again. Branch filters apply.
+
+### Fixed
+
+- Approvals that GitLab drops after a push no longer remove requested changes from the card.
 
 ## [2.3.0] — 2026-12-25
 
@@ -536,7 +563,8 @@ FreeBSD (amd64, arm64).
 - Wrong IP from VPN in `/connect` output
 - HTML parsing error in `/help` (unsupported `<url>` tag)
 
-[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0...v2.1.0
