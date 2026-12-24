@@ -370,7 +370,7 @@ var commandOptions = map[string][]optionDef{
 	},
 	"branches": {
 		{Name: "url", Required: true, EN: "Repository URL", RU: "Ссылка на репозиторий"},
-		{Name: "branches", EN: "For example: main release/* — or all; empty shows the current filter", RU: "Например: main release/* — или all; пусто — показать текущий фильтр"},
+		{Name: "branches", EN: "For example: main release/* or !dependabot/*; all for every branch; empty shows it", RU: "Например: main release/* или !dependabot/*; all — все ветки; пусто — показать"},
 	},
 	"lang": {
 		{Name: "code", EN: "Language code: en or ru", RU: "Код языка: en или ru"},

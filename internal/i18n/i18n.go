@@ -107,6 +107,7 @@ const (
 	MsgBranchesSaved               = "branches_saved"
 	MsgBranchesInvalid             = "branches_invalid"
 	MsgBranchesAll                 = "branches_all"
+	MsgBranchesExcept              = "branches_except"
 	MsgStatusNoRepos               = "status_no_repos"
 	MsgStatusVersion               = "status_version"
 	MsgLangUsage                   = "lang_usage"

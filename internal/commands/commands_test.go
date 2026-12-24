@@ -642,6 +642,25 @@ func TestMakeThread(t *testing.T) {
 	}
 }
 
+func TestBranchesExcept(t *testing.T) {
+	e := newEnv(t, telegramCaps)
+	e.run(in("/connect " + repo))
+	for args, want := range map[string]string{
+		"!dependabot/*":        "all branches, except dependabot/*",
+		"release/* !a&b !beta": "release/*, except a&amp;b, beta",
+	} {
+		if got := e.run(in("/branches " + repo + " " + args)); !strings.Contains(got, want) {
+			t.Errorf("%s: %s", args, got)
+		}
+		if got := e.run(in("/status")); !strings.Contains(got, want) {
+			t.Errorf("status of %s: %s", args, got)
+		}
+	}
+	if got := e.run(in("/branches " + repo + " main !main")); !strings.Contains(got, "main !main") || !strings.Contains(got, "❌") {
+		t.Errorf("a filter that drops everything was accepted: %s", got)
+	}
+}
+
 func TestBranches(t *testing.T) {
 	e := newEnv(t, telegramCaps)
 	const url = "https://github.com/acme/api"

@@ -10,6 +10,8 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 - A short reply when a GitHub Actions run fails, times out or cannot start: messengers do not notify about the edit
   of the live message. The reply names the failed jobs, and each attempt of a run is announced once.
+- Exclusions in branch filters: `/branches <url> !dependabot/*` follows all branches except these. An excluded branch
+  hides its pushes, its CI and the pull/merge requests from it or into it.
 
 ### Changed
 

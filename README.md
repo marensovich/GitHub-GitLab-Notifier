@@ -544,6 +544,7 @@ A chat gets events of all branches until it chooses some for a repository:
 
 ```text
 /branches https://github.com/octo/hello main release/*   only these branches
+/branches https://github.com/octo/hello !dependabot/*    all except these
 /branches https://github.com/octo/hello                  show the filter
 /branches https://github.com/octo/hello all              all branches again
 ```
@@ -558,6 +559,9 @@ repository, and `/status` shows it.
 | pull/merge request cards and replies    | the target branch                                   |
 | issues, comments, releases, tag pushes, stars, personal DMs | not filtered                    |
 
+- `!` excludes branches and can follow other patterns: `release/* !release/old`. An exclusion always wins, and it also
+  hides pull/merge requests **from** that branch: `!dependabot/*` hides the bot's pushes, CI and pull requests, and
+  `!dev` hides a pull request from `dev` into `main`. Branches of forks do not count here.
 - With the filter `main`, CI that runs on the branch of a pull or merge request is not shown.
 - GitHub does not tell a tag from a branch in CI events: add a pattern such as `v*` to see CI of tags. For
   forks it gives only the branch name, so CI of a pull request from a fork's `main` passes the filter `main`.
