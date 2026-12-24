@@ -68,7 +68,7 @@
   "connect_test": "🧪 <b>Test it:</b> after saving, GitHub sends a <i>ping</i> event — a confirmation will appear here. Or run:\n<code>curl -X POST %s -H \"Content-Type: application/json\" -H \"X-GitHub-Event: ping\" -d '{}'</code>",
   "connect_failed": "❌ Failed to save repository configuration. Please try again.",
   "connect_logged": "New repository connected: chat=%s repo=%s webhook=%s",
-  "connect_no_domain": "❌ DOMAIN is not set in .env file. Set it to your server's public IP or domain.\n\nExample: DOMAIN=IP/DOMAIN:PORT",
+  "connect_no_domain": "❌ The public address of the bot is not set. Set server.public_url in config.yaml and restart the bot.\n\nExample: public_url: \"https://bot.example.com\"",
   "connect_needs_secret": "This repository is already connected in another chat. Send <code>/connect URL SECRET</code> with its webhook secret, or ask a bot administrator.",
   "connect_admin_only": "This repository is already connected in another chat and has no webhook secret. Only a bot administrator can connect it here.",
   "connect_auto": "🤖 <b>Or let the bot do it:</b> send it in a private chat\n<code>/webhook %s TOKEN</code>",

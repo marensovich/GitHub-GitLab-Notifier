@@ -395,6 +395,21 @@ func TestConnectNewRepo(t *testing.T) {
 	}
 }
 
+// The hint names the setting of config.yaml, not the variables of 1.x.
+func TestConnectWithoutPublicURL(t *testing.T) {
+	for _, lang := range []string{"en", "ru"} {
+		e := newEnv(t, telegramCaps)
+		e.cfg.Server.PublicURL, e.cfg.Defaults.Language = "", lang
+		text := e.run(in("/connect " + repo))
+		if !strings.Contains(text, "server.public_url") || strings.Contains(text, "DOMAIN") {
+			t.Errorf("%s hint: %s", lang, text)
+		}
+		if r, _ := e.store.FindRepo(repo); r != nil {
+			t.Errorf("%s: repository stored without an address", lang)
+		}
+	}
+}
+
 func TestConnectAgainShowsSameSecret(t *testing.T) {
 	e := newEnv(t, telegramCaps)
 	e.run(in("/connect " + repo))

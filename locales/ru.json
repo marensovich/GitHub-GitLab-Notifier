@@ -68,7 +68,7 @@
   "connect_test": "🧪 <b>Проверка:</b> после сохранения GitHub отправит событие <i>ping</i> — подтверждение появится здесь. Или выполните:\n<code>curl -X POST %s -H \"Content-Type: application/json\" -H \"X-GitHub-Event: ping\" -d '{}'</code>",
   "connect_failed": "❌ Не удалось сохранить конфигурацию репозитория. Попробуйте ещё раз.",
   "connect_logged": "Новый репозиторий подключён: чат=%s репо=%s вебхук=%s",
-  "connect_no_domain": "❌ DOMAIN не установлен в .env файле. Установите его.\n\nПример: DOMAIN=IP/DOMAIN:PORT",
+  "connect_no_domain": "❌ Не задан публичный адрес бота. Укажите server.public_url в config.yaml и перезапустите бота.\n\nПример: public_url: \"https://bot.example.com\"",
   "connect_needs_secret": "Этот репозиторий уже подключён в другом чате. Отправьте <code>/connect URL SECRET</code> с его секретом вебхука или обратитесь к администратору бота.",
   "connect_admin_only": "Этот репозиторий уже подключён в другом чате, и у него нет секрета вебхука. Подключить его здесь может только администратор бота.",
   "connect_auto": "🤖 <b>Или пусть это сделает бот:</b> отправьте ему в личку\n<code>/webhook %s ТОКЕН</code>",

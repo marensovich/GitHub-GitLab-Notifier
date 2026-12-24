@@ -6,6 +6,11 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `/connect` and `/webhook` name `server.public_url` of `config.yaml` when the bot's address is not set. They used to
+  ask for the `DOMAIN` variable of 1.x.
+
 ## [2.2.0] — 2026-12-24
 
 Live GitLab pipelines, a choice of branches for every chat, and webhooks that the bot sets up itself.
