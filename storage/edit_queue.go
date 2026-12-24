@@ -11,6 +11,9 @@ import (
 type PendingUpdate struct {
 	Key, Scope string
 	Final      bool
+	// Keep is how long an aggregate is stored after its latest event, when
+	// that is longer than message references are kept.
+	Keep time.Duration
 }
 
 // EditSchedule configures pending keyed snapshots. Merge combines domain
@@ -19,7 +22,11 @@ type EditSchedule struct {
 	Now                        func() time.Time
 	Debounce, MaxDelay, MaxAge time.Duration
 	Merge                      func(previous, current []byte) ([]byte, error)
-	IsFinal                    func(payload []byte) (bool, error)
+	// Reduce applies an event to its stored state; nil means Merge. They
+	// differ in what is not history: Merge joins two snapshots of which
+	// neither was sent, Reduce must keep such facts of the event alone.
+	Reduce  func(state, event []byte) ([]byte, error)
+	IsFinal func(payload []byte) (bool, error)
 }
 
 func enqueueItem(tx *sql.Tx, deliveryID int64, now time.Time, it OutboxItem, schedule EditSchedule) (int64, error) {

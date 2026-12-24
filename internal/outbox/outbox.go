@@ -186,7 +186,8 @@ func (o *Outbox) prune(ctx context.Context) {
 		if retention <= 0 {
 			retention = 7 * 24 * time.Hour
 		}
-		if _, err := o.store.PruneMessages(o.clock().Add(-retention)); err != nil {
+		now := o.clock()
+		if _, err := o.store.PruneMessages(now.Add(-retention), now); err != nil {
 			log.Printf("❌ outbox: prune messages: %v", err)
 		}
 		select {

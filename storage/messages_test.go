@@ -54,7 +54,7 @@ func TestMessageReferencesArePrunedByLastUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n, err := s.PruneMessages(t0.Add(time.Hour)); err != nil || n != 1 {
+	if n, err := s.PruneMessages(t0.Add(time.Hour), t0.Add(time.Hour)); err != nil || n != 1 {
 		t.Fatalf("pruned %d: %v", n, err)
 	}
 	if m, _ := s.MessageFor(a.ID, "b"); m == nil {
