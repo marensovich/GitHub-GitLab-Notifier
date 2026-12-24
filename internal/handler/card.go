@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// Card is how chats see an event of a pull or merge request: the request's
-// card, edited in place, and sometimes a one-line reply to it.
+// Card is how chats see an event of a pull or merge request or a GitLab
+// pipeline: a message edited in place, and sometimes a one-line reply to it.
 type Card struct {
 	// Notification is the card as this event alone knows it; the outbox
 	// merges it with the stored state.
@@ -19,6 +19,9 @@ type Card struct {
 	UpdateOnly bool
 	// Reply is nil when the event is not worth a notification of its own.
 	Reply *notify.Notification
+	// ReplyOnNewResult sends Reply only when the stored state says that the
+	// event made the pipeline fail, or pass after a failure.
+	ReplyOnNewResult bool
 }
 
 // CardHandler is implemented by handlers whose events belong to a card.

@@ -66,6 +66,16 @@ func Restarts(n notify.Notification) bool {
 	return err == nil && s.Restarts
 }
 
+// Partial reports whether n knows only jobs of a run that can run again: no
+// event of the run itself has arrived.
+func Partial(n notify.Notification) bool {
+	if !Has(n) {
+		return false
+	}
+	s, err := Read(n)
+	return err == nil && s.Restarts && s.Run.Status == ""
+}
+
 func Read(n notify.Notification) (State, error) {
 	var s State
 	err := json.Unmarshal(n.State[StateKey], &s)

@@ -50,6 +50,7 @@ func All() []EventHandler {
 		&GitLabNoteHandler{Event: platform.GitLabNote},
 		&GitLabNoteHandler{Event: platform.GitLabConfidentialNote},
 		&GitLabPipelineHandler{},
+		&GitLabJobHandler{},
 		&GitLabReleaseHandler{},
 	}
 }

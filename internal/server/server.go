@@ -531,7 +531,7 @@ func chatPayloads(res dispatcher.Result) []outbox.Payload {
 	card := res.Card.Notification
 	payloads := []outbox.Payload{{N: card, UpdateOnly: res.Card.UpdateOnly}}
 	if res.Card.Reply != nil {
-		payloads = append(payloads, outbox.Payload{N: *res.Card.Reply, ReplyKey: card.Key})
+		payloads = append(payloads, outbox.Payload{N: *res.Card.Reply, ReplyKey: card.Key, OnNewResult: res.Card.ReplyOnNewResult})
 	}
 	return payloads
 }

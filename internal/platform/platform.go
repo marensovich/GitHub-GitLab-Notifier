@@ -72,6 +72,7 @@ var (
 	GitLabNote              = EventType{"Note Hook", GitLab, TopicIssues}
 	GitLabConfidentialNote  = EventType{"Confidential Note Hook", GitLab, TopicIssues}
 	GitLabPipeline          = EventType{"Pipeline Hook", GitLab, TopicCI}
+	GitLabJob               = EventType{"Job Hook", GitLab, TopicCI}
 	GitLabRelease           = EventType{"Release Hook", GitLab, TopicReleases}
 )
 
@@ -81,7 +82,7 @@ var registry = func() map[Platform]map[string]EventType {
 		GitHubPullRequest, GitHubPullRequestReview, GitHubIssues, GitHubIssueComment,
 		GitHubRelease, GitHubWorkflowRun, GitHubWorkflowJob,
 		GitLabPush, GitLabTagPush, GitLabMergeRequest, GitLabIssue, GitLabConfidentialIssue,
-		GitLabNote, GitLabConfidentialNote, GitLabPipeline, GitLabRelease,
+		GitLabNote, GitLabConfidentialNote, GitLabPipeline, GitLabJob, GitLabRelease,
 	}
 	m := make(map[Platform]map[string]EventType)
 	for _, e := range all {
