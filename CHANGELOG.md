@@ -6,20 +6,36 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Upgrading
+## [2.2.0] — 2026-12-24
 
+Live GitLab pipelines, a choice of branches for every chat, and webhooks that the bot sets up itself.
+
+### Upgrading from 2.1
+
+- Back up the database (`notifier db backup <path>`); it is migrated on first start. No configuration changes, and
+  existing subscriptions keep getting all branches.
 - On GitLab, enable **Job events** next to **Pipeline events** in the webhook to see jobs progress. Without them the
   message changes only when the status of the whole pipeline does.
+- For an existing systemd installation:
 
-- Back up the database (`notifier db backup <path>`); it is migrated on first start. Existing subscriptions keep getting
-  all branches.
+  ```bash
+  curl -fsSL https://github.com/marensovich/GitHub-GitLab-Notifier/releases/download/v2.2.0/install.sh -o install-2.2.0.sh
+  sudo bash install-2.2.0.sh update --version v2.2.0
+  ```
+- Docker image: `ghcr.io/marensovich/github-gitlab-notifier:2.2.0` (also published as `:2.2` and `:latest`).
+
+### Validation and scope
+
+- The new features are covered by automated tests against local servers. They have not been tested with a real GitLab
+  server or in a live Telegram, Discord or MAX chat, and `/webhook` has not been used with the real GitHub and GitLab
+  APIs yet. If it fails, set the webhook up by hand as before.
+- The bot does not delete webhooks: after `/disconnect`, remove the webhook in the repository settings.
 
 ### Added
 
 - Live GitLab pipelines: one message per pipeline shows its status, jobs and duration, and is edited while it runs and
   when a job is retried. Jobs that wait for a manual start and failures that are allowed are marked.
 - A short reply when a GitLab pipeline fails, naming the failed jobs, and when it passes after a failure.
-
 - `/branches <url> main release/*` limits a repository to some branches in one chat: pushes, CI and pull/merge requests
   (by target branch). `/branches <url> all` removes the filter, and `/status` shows it.
 - `/webhook <url> <token>` in a private chat creates the webhook of a connected repository, or updates the one with the
@@ -29,6 +45,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 - GitLab pipelines are posted when they are created, not when they finish. With `outbox.edit_max_age_days: 0` only
   finished pipelines are posted, as before. Personal messages about failed pipelines do not change.
+- The SQLite driver is updated to 1.64.0.
 
 ## [2.1.0] — 2026-12-24
 
@@ -473,7 +490,8 @@ FreeBSD (amd64, arm64).
 - Wrong IP from VPN in `/connect` output
 - HTML parsing error in `/help` (unsupported `<url>` tag)
 
-[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0
 [2.0.0-rc.1]: https://github.com/marensovich/GitHub-GitLab-Notifier/compare/v1.1.1...v2.0.0-rc.1

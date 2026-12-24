@@ -1,7 +1,7 @@
 # GitHub-GitLab Notifier
 
 [![CI](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml/badge.svg)](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml)
-[![Release v2.1.0](https://img.shields.io/badge/release-v2.1.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.1.0)
+[![Release v2.2.0](https://img.shields.io/badge/release-v2.2.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.2.0)
 [![Docker](https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64%20%7C%20armv7-2496ED?logo=docker&logoColor=white)](https://github.com/marensovich/GitHub-GitLab-Notifier/pkgs/container/github-gitlab-notifier)
 ![Go](https://img.shields.io/badge/go-%2300ADD8.svg?logo=go&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?logo=telegram&logoColor=white)
@@ -477,7 +477,7 @@ docker run -d --name notifier --restart unless-stopped \
 | Tag               | What                                                         |
 |:------------------|:-------------------------------------------------------------|
 | `latest`          | Latest stable release                                        |
-| `2.1`, `2.1.0`    | A minor line (gets patch updates) or an exact version        |
+| `2.2`, `2.2.0`    | A minor line (gets patch updates) or an exact version        |
 | `edge`            | Latest `development` build — may be unstable                 |
 
 The database is stored in the `/data` volume. Logs: `docker compose logs -f`. Update: `docker compose pull &&
@@ -675,7 +675,7 @@ then go to <http://localhost:8081>.
 everything works, `503` when a check fails:
 
 ```json
-{"status":"ok","version":"v2.1.0","uptime_seconds":3600,
+{"status":"ok","version":"v2.2.0","uptime_seconds":3600,
  "checks":{"db":{"ok":true},"telegram":{"ok":true},"discord":{"ok":true}}}
 ```
 
@@ -685,7 +685,7 @@ at most once every 30 seconds, so frequent health checks never flood the messeng
 error, for example:
 
 ```json
-{"status":"fail","version":"v2.1.0","uptime_seconds":900,
+{"status":"fail","version":"v2.2.0","uptime_seconds":900,
  "checks":{"db":{"ok":true},"telegram":{"ok":false,"error":"no successful Telegram API call for 4m0s: ..."}}}
 ```
 
