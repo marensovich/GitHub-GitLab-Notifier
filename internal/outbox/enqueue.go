@@ -138,3 +138,42 @@ func joinPayloads(previous, current []byte, updateOnly func(old, latest bool) bo
 	}
 	return json.Marshal(latest)
 }
+
+// refreshPayload prepares a requeued row. The stored state already includes
+// the row's event, so a card shows that state and never goes back in time.
+// The row counts as queued now: what it posts is as new as any message.
+func (o *Outbox) refreshPayload(payload []byte, state func(key, scope string) ([]byte, error)) ([]byte, error) {
+	var p Payload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return payload, nil // send gives up on it with a reason
+	}
+	card := livepr.Has(p.N)
+	if !card && p.ReplyKey == "" {
+		return payload, nil
+	}
+	p.QueuedAt = o.clock().UTC().Truncate(time.Millisecond)
+	if card {
+		scope, err := json.Marshal(p.Member)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := state(p.N.Key, string(scope))
+		if err != nil {
+			return nil, err
+		}
+		if raw != nil {
+			var stored Payload
+			if err := json.Unmarshal(raw, &stored); err != nil {
+				return nil, err
+			}
+			current, err := livepr.Read(stored.N)
+			if err != nil {
+				return nil, err
+			}
+			final := p.N.Final
+			p.N = livepr.Render(p.Lang, p.N.Key, current)
+			p.N.Final = final
+		}
+	}
+	return json.Marshal(p)
+}

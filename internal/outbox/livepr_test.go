@@ -3,6 +3,7 @@ package outbox
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -12,6 +13,13 @@ import (
 	"GitHub-GitLab-Notifier/internal/notify"
 	"GitHub-GitLab-Notifier/storage"
 )
+
+func TestMain(m *testing.M) {
+	if err := i18n.Load("../../locales"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
 
 const prKey = "github:github.com/octo/hello:pr:12"
 
@@ -215,19 +223,110 @@ func TestReplySentWhenCardFails(t *testing.T) {
 	}
 }
 
-// A reply cannot point into another thread; it is sent without the link.
-func TestReplyToCardInAnotherThread(t *testing.T) {
+// lateTopic queues an event the way a chat routed to thread 7 gets it.
+func (e *env) lateTopic(t *testing.T, id string, p Payload) {
+	t.Helper()
+	p.Lang = i18n.EN
+	raw, _ := json.Marshal(p)
+	if _, err := e.o.EnqueueDelivery(storage.Delivery{DeliveryID: id, Platform: "GitHub", ReceivedAt: e.now},
+		[]storage.OutboxItem{{DestinationID: e.a.ID, ThreadID: "7", Payload: raw, NextAttemptAt: e.now}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The card stays where it was posted, also when the chat's route names
+// another thread: one deleted since, or one made after the card.
+func TestCardAndReplyStayTogether(t *testing.T) {
 	e := newEnv(t, editCaps)
 	e.prEvent(t, e.pr(livepr.Open, 1), false, "")
 	e.drain()
 	e.pass(time.Minute)
-	raw, _ := json.Marshal(Payload{N: notify.Notification{Compact: true, Heading: "merged"}, ReplyKey: prKey})
-	if _, err := e.o.EnqueueDelivery(storage.Delivery{DeliveryID: "other", Platform: "GitHub", ReceivedAt: e.now},
-		[]storage.OutboxItem{{DestinationID: e.a.ID, ThreadID: "7", Payload: raw, NextAttemptAt: e.now}}); err != nil {
-		t.Fatal(err)
-	}
+	e.lateTopic(t, "silent", Payload{N: livepr.Render(i18n.EN, prKey, livepr.State{PR: e.pr(livepr.Open, 2)}), UpdateOnly: true})
+	e.pass(time.Minute)
 	e.drain()
-	if got := e.m.Sent[len(e.m.Sent)-1]; got.N.Heading != "merged" || got.Target.ReplyTo != "" || got.Target.ThreadID != "7" {
+	e.counts(t, 1, 1)
+	if got := e.m.NotificationEdits[0]; got.Ref.ID != "1" || got.Target.ThreadID != "" {
+		t.Errorf("edit %+v", got)
+	}
+	if ref, err := e.store.MessageFor(e.a.ID, prKey); err != nil || ref.ThreadID != "" {
+		t.Errorf("reference %+v %v", ref, err)
+	}
+	e.lateTopic(t, "reply", Payload{N: notify.Notification{Compact: true, Heading: "merged"}, ReplyKey: prKey})
+	e.drain()
+	if got := e.m.Sent[len(e.m.Sent)-1]; got.N.Heading != "merged" || got.Target.ReplyTo != "1" || got.Target.ThreadID != "" {
 		t.Errorf("sent %+v", got)
 	}
+}
+
+// A card whose thread is gone is replaced in the chat's current thread.
+func TestCardOfDeletedThreadIsReplaced(t *testing.T) {
+	e := newEnv(t, editCaps)
+	e.prEvent(t, e.pr(livepr.Open, 1), false, "")
+	e.drain()
+	e.pass(time.Minute)
+	e.m.NotificationEditErr = messenger.ErrThreadNotFound
+	e.lateTopic(t, "merged", Payload{N: livepr.Render(i18n.EN, prKey, livepr.State{PR: e.pr(livepr.Merged, 1)})})
+	e.pass(time.Minute)
+	e.drain()
+	e.counts(t, 2, 1)
+	if got := e.m.Sent[1]; got.Target.ThreadID != "7" || got.N.Heading != "🟣 Merged" {
+		t.Errorf("sent %+v", got)
+	}
+}
+
+func TestRedeliveredCardShowsCurrentState(t *testing.T) {
+	e := newEnv(t, editCaps)
+	e.m.Fail(func(call int, _ messenger.Target) error {
+		if call == 1 {
+			return messenger.ErrRejected
+		}
+		return nil
+	})
+	first := e.prEvent(t, e.pr(livepr.Open, 1), false, "")
+	e.drain()
+	e.pass(time.Minute)
+	e.prEvent(t, e.pr(livepr.Merged, 1), false, "merged")
+	e.drain()
+	e.counts(t, 1, 0)
+	e.pass(time.Minute)
+	e.redeliver(t, first)
+	for _, edit := range e.m.NotificationEdits {
+		if edit.N.Heading != "🟣 Merged" {
+			t.Errorf("edited back to %q", edit.N.Heading)
+		}
+	}
+	e.counts(t, 1, 1)
+}
+
+// A card posted by a late redelivery is as new as any other.
+func TestLateRedeliveredCardIsEditable(t *testing.T) {
+	e := newEnv(t, editCaps)
+	e.m.Fail(func(call int, _ messenger.Target) error {
+		if call <= 2 {
+			return messenger.ErrRejected
+		}
+		return nil
+	})
+	id := e.prEvent(t, e.pr(livepr.Merged, 1), false, "merged")
+	e.drain()
+	e.pass(8 * 24 * time.Hour)
+	e.redeliver(t, id)
+	e.counts(t, 1, 0) // the card alone, without the reply
+	e.pass(time.Hour)
+	e.prEvent(t, e.pr(livepr.Merged, 2), true, "")
+	e.pass(time.Minute)
+	e.drain()
+	e.counts(t, 1, 1)
+}
+
+func (e *env) redeliver(t *testing.T, id string) {
+	t.Helper()
+	_, row, err := e.store.DeliveryState("GitHub", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.o.RequeueDead(row); err != nil || n == 0 {
+		t.Fatalf("requeued %d %v", n, err)
+	}
+	e.drain()
 }

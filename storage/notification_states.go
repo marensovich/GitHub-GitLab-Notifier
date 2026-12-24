@@ -6,6 +6,17 @@ import (
 	"time"
 )
 
+// stateFor returns the stored state of an event, nil when there is none.
+func stateFor(tx *sql.Tx, destinationID int64, key, scope string) ([]byte, error) {
+	var payload string
+	err := tx.QueryRow(`SELECT payload FROM notification_states WHERE destination_id=? AND message_key=? AND scope=?`,
+		destinationID, key, scope).Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return []byte(payload), err
+}
+
 // aggregateItem reduces an incoming event against durable domain state before
 // enqueueing it. It also works when editing/coalescing is disabled.
 func aggregateItem(tx *sql.Tx, it OutboxItem, now time.Time, schedule EditSchedule) (OutboxItem, error) {
@@ -19,13 +30,10 @@ func aggregateItem(tx *sql.Tx, it OutboxItem, now time.Time, schedule EditSchedu
 	if reduce == nil {
 		reduce = schedule.Merge
 	}
-	var previous string
 	key := it.Aggregate
-	err := tx.QueryRow(`SELECT payload FROM notification_states WHERE destination_id=? AND message_key=? AND scope=?`, it.DestinationID, key.Key, key.Scope).Scan(&previous)
-	if err == nil {
-		it.Payload, err = reduce([]byte(previous), it.Payload)
-	} else if errors.Is(err, sql.ErrNoRows) {
-		err = nil
+	previous, err := stateFor(tx, it.DestinationID, key.Key, key.Scope)
+	if err == nil && previous != nil {
+		it.Payload, err = reduce(previous, it.Payload)
 	}
 	if err != nil {
 		return it, err

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"GitHub-GitLab-Notifier/internal/i18n"
+	"GitHub-GitLab-Notifier/internal/livepr"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/metrics"
 	"GitHub-GitLab-Notifier/internal/notify"
@@ -298,11 +299,20 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			o.skip(it) // the card is new and already tells about the event
 			return
 		}
-		if card != nil && card.ChatID == to.ChatID && card.ThreadID == to.ThreadID {
-			to.ReplyTo = card.MessageID
+		if card != nil && card.ChatID == to.ChatID {
+			to.ThreadID, to.ReplyTo = card.ThreadID, card.MessageID
 		}
 	}
-	_, editable := o.editorFor(m, to, previous)
+	// at is where the message is after delivery. A pull request card is edited
+	// where it was posted, whatever thread the chat uses for such events now.
+	at := to
+	editAt := func(to messenger.Target) messenger.Target {
+		if livepr.Has(p.N) && previous != nil {
+			to.ThreadID = previous.ThreadID
+		}
+		return to
+	}
+	_, editable := o.editorFor(m, editAt(to), previous)
 	if p.UpdateOnly && !editable {
 		o.skip(it)
 		return
@@ -325,14 +335,17 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 	}
 	edited, skipped := false, false
 	deliver := func(to messenger.Target) ([]notify.Attempt, error) {
-		edited = false
-		if editor, ok := o.editorFor(m, to, previous); ok {
-			edited = true
-			atts, err := editor.EditNotification(ctx, to, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
+		edited, at = false, to
+		if editor, ok := o.editorFor(m, editAt(to), previous); ok {
+			edited, at = true, editAt(to)
+			atts, err := editor.EditNotification(ctx, at, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
+			if livepr.Has(p.N) && messenger.Classify(err) == messenger.ClassThreadNotFound {
+				err = messenger.ErrMessageNotFound // the card went with its thread
+			}
 			if !errors.Is(err, messenger.ErrMessageNotFound) {
 				return atts, err
 			}
-			edited = false
+			edited, at, previous = false, to, nil
 			if p.UpdateOnly {
 				skipped = true
 				return atts, nil
@@ -389,7 +402,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			o.skip(it)
 			return
 		}
-		if err := o.completeMessage(it, to, p, previous, edited, attempts); err != nil {
+		if err := o.completeMessage(it, at, p, previous, edited, attempts); err != nil {
 			o.retry(name, it, err)
 			return
 		}
@@ -518,4 +531,10 @@ func (o *Outbox) count(name string, attempts []notify.Attempt) {
 			o.metrics.RichFallback()
 		}
 	}
+}
+
+// RequeueDead sends the dead rows of a delivery again, cards with what is
+// known about the request by now.
+func (o *Outbox) RequeueDead(deliveryRowID int64) (int, error) {
+	return o.store.RequeueDead(deliveryRowID, o.clock(), o.refreshPayload)
 }

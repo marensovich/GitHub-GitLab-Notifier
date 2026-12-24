@@ -106,7 +106,10 @@ merged is terminal, each reviewer's decision has its own time, and facts an even
   `storage.EditSchedule` has `Reduce` next to `Merge`.
 - `Payload.ReplyKey` rows reply to the message with that key. For cards, `messages.created_at` is the queue time of
   the newest event the message showed when it was posted. A reply queued no later than that is dropped, because the
-  card already tells about the event. If the card is missing or in another thread, the reply is sent without a link.
+  card already tells about the event. If the card is missing, the reply is sent without a link.
+- A card is edited, and replied to, in the thread where it was posted, even if the chat's route has changed since. A
+  card deleted together with its thread is posted again by the current route.
+- `Outbox.RequeueDead` shows a redelivered card with the stored state, not with what the failed row knew.
 - `notification_states.keep_until` keeps the state for 90 days after the last event; message references are pruned
   as before.
 

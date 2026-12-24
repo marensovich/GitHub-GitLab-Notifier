@@ -35,6 +35,7 @@ const maxPayloadSize = 10 << 20
 type Queue interface {
 	Notify()
 	EnqueueDelivery(storage.Delivery, []storage.OutboxItem) (int64, error)
+	RequeueDead(deliveryRowID int64) (int, error)
 }
 
 // Config holds the server settings.
@@ -278,7 +279,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			return
 		case storage.DeliveryFailed:
 			// Redelivering a failed webhook sends its failed messages again.
-			n, err := s.store.RequeueDead(rowID)
+			n, err := s.queue.RequeueDead(rowID)
 			if err != nil {
 				log.Printf(i18n.T(lang, i18n.MsgDeliveryLogFailed), err)
 			}

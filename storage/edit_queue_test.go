@@ -48,7 +48,7 @@ func TestSharedDeliveriesCompleteFailAndRequeueTogether(t *testing.T) {
 			t.Fatal("shared failure missing from journal")
 		}
 	}
-	if n, err := s.RequeueDead(second); err != nil || n != 1 {
+	if n, err := s.RequeueDead(second, time.Now(), nil); err != nil || n != 1 {
 		t.Fatalf("requeue %d %v", n, err)
 	}
 	for _, id := range []string{"first", "second"} {
