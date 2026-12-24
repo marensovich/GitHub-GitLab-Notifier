@@ -45,7 +45,11 @@ func (d *Discord) Send(ctx context.Context, t messenger.Target, look string, lan
 		channel = t.ThreadID
 	}
 	var out struct{ ID string }
-	err := sendError(d.c.do(ctx, http.MethodPost, "/channels/"+channel+"/messages", Render(lang, n), &out), t.ThreadID != "")
+	msg := Render(lang, n)
+	if t.ReplyTo != "" {
+		msg.Reference = &Reference{MessageID: t.ReplyTo}
+	}
+	err := sendError(d.c.do(ctx, http.MethodPost, "/channels/"+channel+"/messages", msg, &out), t.ThreadID != "")
 	return []notify.Attempt{{Format: FormatEmbed, Err: err, MessageID: out.ID}}, err
 }
 

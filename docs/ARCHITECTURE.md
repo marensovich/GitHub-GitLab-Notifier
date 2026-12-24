@@ -94,6 +94,25 @@ the due time atomically, so a worker cannot claim a snapshot whose quiet window 
 Scheduling and delivery links survive restarts. Completed CI events are final; intermediate CI events and
 job aggregation are added separately by NTF-21/22.
 
+### Pull request cards
+
+Handlers of pull/merge request events also implement `handler.CardHandler`. `Handle` still feeds personal DMs;
+chats get the `Card`: a keyed snapshot built by `internal/livepr`, and sometimes a compact reply. The server queues
+both in one transaction, card first. `livepr` merges snapshots with the stored state: the newer `updated_at` wins,
+merged is terminal, each reviewer's decision has its own time, and facts an event lacks are kept.
+
+- `Payload.UpdateOnly` rows edit an existing message and are completed without sending when there is none to edit.
+  Two pending snapshots stay update-only only if both are; the stored state never passes its flag on, which is why
+  `storage.EditSchedule` has `Reduce` next to `Merge`.
+- `Payload.ReplyKey` rows reply to the message with that key. For cards, `messages.created_at` is the queue time of
+  the newest event the message showed when it was posted. A reply queued no later than that is dropped, because the
+  card already tells about the event. If the card is missing, the reply is sent without a link.
+- A card is edited, and replied to, in the thread where it was posted, even if the chat's route has changed since. A
+  card deleted together with its thread is posted again by the current route.
+- `Outbox.RequeueDead` shows a redelivered card with the stored state, not with what the failed row knew.
+- `notification_states.keep_until` keeps the state for 90 days after the last event; message references are pruned
+  as before.
+
 An adapter's `Send` returns an error that `messenger.Classify` sorts into a class, and the outbox acts on the
 class, not on the messenger:
 

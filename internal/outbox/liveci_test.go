@@ -145,3 +145,25 @@ func TestConcurrentCIJobsAccumulateAtomically(t *testing.T) {
 		t.Fatalf("lost jobs or prematurely finalized: jobs=%d final=%v err=%v", len(s.Jobs), sent[0].N.Final, err)
 	}
 }
+
+func TestRedeliveredCIShowsCurrentState(t *testing.T) {
+	e := newEnv(t, editCaps)
+	e.m.Fail(func(call int, _ messenger.Target) error {
+		if call == 1 {
+			return messenger.ErrRejected
+		}
+		return nil
+	})
+	first := e.snapshot(t, ciNotice("1", "in_progress", nil), e.a)
+	e.drain()
+	e.pass(time.Minute)
+	e.snapshot(t, ciNotice("1", "completed", nil), e.a)
+	e.drain()
+	e.counts(t, 1, 0)
+	e.pass(time.Minute)
+	e.redeliver(t, first)
+	e.counts(t, 1, 1)
+	if s, err := liveci.Read(e.m.NotificationEdits[0].N); err != nil || s.Run.Status != "completed" {
+		t.Errorf("edited back to %+v %v", s.Run, err)
+	}
+}

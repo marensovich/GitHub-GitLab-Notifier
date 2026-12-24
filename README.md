@@ -1,7 +1,7 @@
 # GitHub-GitLab Notifier
 
 [![CI](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml/badge.svg)](https://github.com/marensovich/GitHub-GitLab-Notifier/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/marensovich/GitHub-GitLab-Notifier?sort=semver)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases)
+[![Release v2.1.0](https://img.shields.io/badge/release-v2.1.0-blue)](https://github.com/marensovich/GitHub-GitLab-Notifier/releases/tag/v2.1.0)
 [![Docker](https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64%20%7C%20armv7-2496ED?logo=docker&logoColor=white)](https://github.com/marensovich/GitHub-GitLab-Notifier/pkgs/container/github-gitlab-notifier)
 ![Go](https://img.shields.io/badge/go-%2300ADD8.svg?logo=go&logoColor=white)
 ![Telegram](https://img.shields.io/badge/Telegram-2CA5E0?logo=telegram&logoColor=white)
@@ -28,6 +28,7 @@ Running → final result. Captured in a real Telegram forum using signed demo we
 - 🔔 **20 event types** from GitHub and GitLab: pushes, tags, pull/merge requests, reviews, issues, comments,
   releases, CI pipelines, stars, forks
 - ♻️ **Live GitHub CI**: job progress, final results and durations update one message per run attempt
+- 🔀 **Pull request cards**: one message per pull/merge request, updated in place, with a short reply when it matters
 - 💬 **Three messengers, one bot**: Telegram, Discord and MAX, alone or together; a repository can post to
   several chats
 - 🗂 **Forum topics**: Stars, Pushes, Pull Requests, Issues, Releases and CI/CD are created automatically
@@ -135,8 +136,8 @@ See [screenshot sources and reproduction steps](images/screenshots/README.md).
 | Event                 | Reported actions                                                     | Topic            |
 |:----------------------|:---------------------------------------------------------------------|:-----------------|
 | `push`                | new commits, force push, branch created/deleted, tag created/deleted | 🚀 Pushes        |
-| `pull_request`        | opened (incl. draft), closed, merged, reopened, ready for review     | 🔀 Pull Requests |
-| `pull_request_review` | approved, changes requested, commented                               | 🔀 Pull Requests |
+| `pull_request`        | opened (incl. draft), closed, merged, reopened, ready for review; new commits, edits and conversion to draft update the card | 🔀 Pull Requests |
+| `pull_request_review` | approved, changes requested, commented; a dismissed review updates the card | 🔀 Pull Requests |
 | `issues`              | opened, closed (incl. "not planned"), reopened                       | 🐛 Issues        |
 | `issue_comment`       | new comment on an issue or pull request                              | 🐛 Issues        |
 | `release`             | published release / pre-release                                      | 📦 Releases      |
@@ -159,13 +160,35 @@ Subscription branch filters and automatic webhook registration are tracked separ
 |:----------------------------------------------|:--------------------------------------------------|:-----------------|
 | `Push Hook`                                   | new commits, branch created/deleted               | 🚀 Pushes        |
 | `Tag Push Hook`                               | tag created/deleted                               | 🚀 Pushes        |
-| `Merge Request Hook`                          | opened (incl. draft), closed, merged, reopened, approved | 🔀 Pull Requests |
+| `Merge Request Hook`                          | opened (incl. draft), closed, merged, reopened, approved; other updates and approvals update the card | 🔀 Pull Requests |
 | `Issue Hook`, `Confidential Issue Hook`       | opened, closed, reopened                          | 🐛 Issues        |
 | `Note Hook`, `Confidential Note Hook`         | comment on an issue, merge request or commit      | 🐛 Issues        |
 | `Pipeline Hook`                               | finished pipeline: success, failed, canceled      | ⚙️ CI/CD         |
 | `Release Hook`                                | release created                                   | 📦 Releases      |
 
-Noisy actions (labels, assignments, edits, PR synchronization, in-progress pipelines, …) are intentionally skipped.
+### Pull request cards
+
+A chat gets one message per pull or merge request. It shows the status, branches, size (GitHub only) and reviews,
+and is edited as they change. Messengers do not notify about edits, so important events also post a one-line reply
+to the card:
+
+| Event                                                              | GitHub | GitLab                      |
+|:-------------------------------------------------------------------|:-------|:----------------------------|
+| merged, closed, reopened                                           | reply  | reply                       |
+| approved                                                           | reply  | reply, once fully approved  |
+| changes requested                                                  | reply  | not supported               |
+| ready for review                                                   | reply  | card only                   |
+| new commits, title or branch edits, back to draft                  | card only | card only                |
+| review dismissed or approval revoked, one of several approvals     | card only | card only                |
+
+- "Card only" events never post a message: without a card in the chat they are only remembered.
+- A card can be edited for `outbox.edit_max_age_days` (7 by default). After that, or if the card was deleted, the
+  next event with a reply posts a new card instead of the reply. Its reviews and size are remembered for 90 days
+  after the last event. With `edit_max_age_days: 0` each such event posts a new card.
+- Comments, and reviews that only comment, are separate messages. Personal messages are not affected.
+- On GitHub, enable both **Pull requests** and **Pull request reviews** in the webhook.
+
+Noisy actions (labels, assignments, issue edits, in-progress pipelines, …) are intentionally skipped.
 Events the bot does not know (e.g. `check_suite`, `deployment`) are ignored, so you can safely select
 **"Send me everything"** on GitHub. Set `defaults.notify_unknown_events: true` to get a short message for them
 instead.
@@ -424,7 +447,7 @@ docker run -d --name notifier --restart unless-stopped \
 | Tag               | What                                                         |
 |:------------------|:-------------------------------------------------------------|
 | `latest`          | Latest stable release                                        |
-| `2.0`, `2.0.0`    | A minor line (gets patch updates) or an exact version        |
+| `2.1`, `2.1.0`    | A minor line (gets patch updates) or an exact version        |
 | `edge`            | Latest `development` build — may be unstable                 |
 
 The database is stored in the `/data` volume. Logs: `docker compose logs -f`. Update: `docker compose pull &&
@@ -595,7 +618,7 @@ then go to <http://localhost:8081>.
 everything works, `503` when a check fails:
 
 ```json
-{"status":"ok","version":"v2.0.0","uptime_seconds":3600,
+{"status":"ok","version":"v2.1.0","uptime_seconds":3600,
  "checks":{"db":{"ok":true},"telegram":{"ok":true},"discord":{"ok":true}}}
 ```
 
@@ -605,7 +628,7 @@ at most once every 30 seconds, so frequent health checks never flood the messeng
 error, for example:
 
 ```json
-{"status":"fail","version":"v2.0.0","uptime_seconds":900,
+{"status":"fail","version":"v2.1.0","uptime_seconds":900,
  "checks":{"db":{"ok":true},"telegram":{"ok":false,"error":"no successful Telegram API call for 4m0s: ..."}}}
 ```
 
@@ -677,8 +700,8 @@ dropped. The log is pruned after `storage.deliveries_retention_days` (14 by defa
    forum chat gets the message in the topic (Telegram) or post (Discord) of the event category; a deleted one falls
    back to the main chat (Telegram) or is created again (Discord).
 5. Telegram sends the look the chat chose; a rich message Telegram rejects is sent again in the classic look.
-6. Completed CI events carry a stable key: another update for the same GitHub run/attempt or GitLab pipeline
-   edits its previous message. The reference survives restarts; a deleted message or one older than
+6. CI events and pull/merge request cards carry a stable key: another update for the same GitHub run/attempt or GitLab pipeline,
+   or the same request, edits its previous message. The reference survives restarts; a deleted message or one older than
    `outbox.edit_max_age_days` (7 by default) is replaced. Set it to 0 to always send a new message.
 7. Pending updates for one event are combined. `outbox.edit_debounce` waits for 2s of quiet, capped at
    `outbox.edit_max_delay` (10s) from the first update. First sends and final CI statuses have no debounce wait;

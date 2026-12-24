@@ -260,27 +260,38 @@ func (s *Store) OutboxCounts() (pending, dead int, err error) {
 	return pending, dead, err
 }
 
+// RefreshFunc brings the payload of a requeued row up to date.
+type RefreshFunc func(payload []byte, state func(key, scope string) ([]byte, error)) ([]byte, error)
+
 // RequeueDead sends the dead rows of a delivery again from scratch and marks
 // the delivery queued. It returns how many rows were requeued.
-func (s *Store) RequeueDead(deliveryRowID int64) (int, error) {
+//
+// A dead row holds what was known when it was queued. refresh, when not nil,
+// returns the payload to send now; state reads the stored state of an event
+// for the row's destination, nil when there is none.
+func (s *Store) RequeueDead(deliveryRowID int64, now time.Time, refresh RefreshFunc) (int, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT o.id FROM outbox o JOIN outbox_deliveries l ON l.outbox_id=o.id
+	rows, err := tx.Query(`SELECT o.id, o.destination_id, o.payload FROM outbox o JOIN outbox_deliveries l ON l.outbox_id=o.id
 		WHERE l.delivery_id=? AND o.state='dead'`, deliveryRowID)
 	if err != nil {
 		return 0, err
 	}
-	var ids []int64
+	type deadRow struct {
+		id, destinationID int64
+		payload           string
+	}
+	var dead []deadRow
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var r deadRow
+		if err := rows.Scan(&r.id, &r.destinationID, &r.payload); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		ids = append(ids, id)
+		dead = append(dead, r)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
@@ -289,16 +300,23 @@ func (s *Store) RequeueDead(deliveryRowID int64) (int, error) {
 	if err := rows.Close(); err != nil {
 		return 0, err
 	}
-	for _, id := range ids {
-		if _, err := tx.Exec(`UPDATE outbox SET state='pending', attempts=0, next_attempt_at=?, retry_at=0,
-			last_error='', finished_at=0 WHERE id=?`, time.Now().UnixMilli(), id); err != nil {
+	for _, r := range dead {
+		payload := []byte(r.payload)
+		if refresh != nil {
+			state := func(key, scope string) ([]byte, error) { return stateFor(tx, r.destinationID, key, scope) }
+			if payload, err = refresh(payload, state); err != nil {
+				return 0, err
+			}
+		}
+		if _, err := tx.Exec(`UPDATE outbox SET state='pending', payload=?, attempts=0, next_attempt_at=?, retry_at=0,
+			last_error='', finished_at=0 WHERE id=?`, string(payload), now.UnixMilli(), r.id); err != nil {
 			return 0, err
 		}
-		if err := refreshLinkedDeliveries(tx, id); err != nil {
+		if err := refreshLinkedDeliveries(tx, r.id); err != nil {
 			return 0, err
 		}
 	}
-	return len(ids), tx.Commit()
+	return len(dead), tx.Commit()
 }
 
 // DeadItems returns the rows given up on, the most recent first.

@@ -171,7 +171,7 @@ func TestRequeueDead(t *testing.T) {
 		t.Fatalf("dead = %d", dead)
 	}
 
-	n, err := s.RequeueDead(row)
+	n, err := s.RequeueDead(row, time.Now(), nil)
 	if err != nil || n != 1 {
 		t.Fatalf("RequeueDead = %d, %v", n, err)
 	}

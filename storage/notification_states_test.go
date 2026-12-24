@@ -1,6 +1,9 @@
 package storage
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestV8UpgradeKeepsMessageQueueAndCreatesAggregateStore(t *testing.T) {
 	path := openAtVersion(t, 8)
@@ -28,7 +31,7 @@ func TestV8UpgradeKeepsMessageQueueAndCreatesAggregateStore(t *testing.T) {
 	if deliveryStatus(t, s, "v8") != DeliveryDelivered {
 		t.Fatal("lost v8 delivery link")
 	}
-	if _, err := s.db.Exec(`INSERT INTO notification_states VALUES(1,'ci:1','null','{}',0)`); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO notification_states VALUES(1,'ci:1','null','{}',0,0)`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -36,12 +39,12 @@ func TestV8UpgradeKeepsMessageQueueAndCreatesAggregateStore(t *testing.T) {
 func TestAggregatePruningRetainsPendingAndCascadesDestination(t *testing.T) {
 	s, a, b := outboxStore(t)
 	for _, dest := range []Destination{a, b} {
-		if _, err := s.db.Exec(`INSERT INTO notification_states VALUES(?,'ci:1','null','{}',0)`, dest.ID); err != nil {
+		if _, err := s.db.Exec(`INSERT INTO notification_states VALUES(?,'ci:1','null','{}',0,0)`, dest.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
 	enqueue(t, s, "pending", a)
-	if _, err := s.PruneMessages(t0); err != nil {
+	if _, err := s.PruneMessages(t0, t0); err != nil {
 		t.Fatal(err)
 	}
 	var count int
@@ -53,5 +56,56 @@ func TestAggregatePruningRetainsPendingAndCascadesDestination(t *testing.T) {
 	}
 	if err := s.db.QueryRow("SELECT COUNT(*) FROM notification_states").Scan(&count); err != nil || count != 0 {
 		t.Fatal("aggregate left after destination removal")
+	}
+}
+
+func aggregated(keep time.Duration) OutboxItem {
+	return OutboxItem{Payload: []byte(`new`), NextAttemptAt: t0, Aggregate: &PendingUpdate{Key: "pr:1", Scope: "null", Keep: keep}}
+}
+
+func enqueueState(t *testing.T, s *Store, id string, dest int64, it OutboxItem, schedule EditSchedule) {
+	t.Helper()
+	it.DestinationID = dest
+	if _, err := s.EnqueueDeliveryWithEdits(Delivery{DeliveryID: id, Platform: "GitHub", ReceivedAt: t0, HTTPStatus: 202}, []OutboxItem{it}, schedule); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReduceIsUsedForState(t *testing.T) {
+	s, a, _ := outboxStore(t)
+	schedule := EditSchedule{
+		Now:    func() time.Time { return t0 },
+		Merge:  func(_, _ []byte) ([]byte, error) { return []byte("merged"), nil },
+		Reduce: func(_, _ []byte) ([]byte, error) { return []byte("reduced"), nil },
+	}
+	enqueueState(t, s, "1", a.ID, aggregated(0), schedule)
+	enqueueState(t, s, "2", a.ID, aggregated(0), schedule)
+	var state string
+	if err := s.db.QueryRow("SELECT payload FROM notification_states").Scan(&state); err != nil || state != "reduced" {
+		t.Errorf("state %q %v", state, err)
+	}
+}
+
+func TestKeepOutlivesPrune(t *testing.T) {
+	s, a, b := outboxStore(t)
+	schedule := EditSchedule{Now: func() time.Time { return t0 }, Merge: func(_, current []byte) ([]byte, error) { return current, nil }}
+	const day = 24 * time.Hour
+	enqueueState(t, s, "1", a.ID, aggregated(90*day), schedule)
+	enqueueState(t, s, "2", b.ID, aggregated(0), schedule)
+	if _, err := s.db.Exec("UPDATE outbox SET state='done'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		days time.Duration
+		want int
+	}{{6, 2}, {8, 1}, {89, 1}, {91, 0}} {
+		now := t0.Add(step.days * day)
+		if _, err := s.PruneMessages(now.Add(-7*day), now); err != nil {
+			t.Fatal(err)
+		}
+		var count int
+		if err := s.db.QueryRow("SELECT COUNT(*) FROM notification_states").Scan(&count); err != nil || count != step.want {
+			t.Errorf("day %d: %d states %v, want %d", step.days, count, err, step.want)
+		}
 	}
 }

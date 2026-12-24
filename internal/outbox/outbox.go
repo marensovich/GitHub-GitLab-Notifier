@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"GitHub-GitLab-Notifier/internal/i18n"
+	"GitHub-GitLab-Notifier/internal/livepr"
 	"GitHub-GitLab-Notifier/internal/messenger"
 	"GitHub-GitLab-Notifier/internal/metrics"
 	"GitHub-GitLab-Notifier/internal/notify"
@@ -50,6 +51,14 @@ type Payload struct {
 	// Member is set on a DM about a private repository: it is sent only
 	// while the person is in a chat subscribed to the repository.
 	Member *MemberCheck `json:",omitempty"`
+	// UpdateOnly rows edit their keyed message but never post one.
+	UpdateOnly bool `json:",omitempty"`
+	// ReplyKey makes the row a reply to the chat's message with that key.
+	// It is not sent when that message was posted with the event on it.
+	ReplyKey string `json:",omitempty"`
+	// QueuedAt is when the event was queued, in whole milliseconds; set by
+	// EnqueueDelivery on the rows that take part in replies.
+	QueuedAt time.Time `json:",omitzero"`
 }
 
 // MemberCheck names the repository and the messenger user of a DM.
@@ -72,6 +81,9 @@ type Outbox struct {
 	editMaxAge                 time.Duration
 	editDebounce, editMaxDelay time.Duration
 	makeThread                 ThreadMaker
+
+	// queueMu orders the queue times of events; see EnqueueDelivery.
+	queueMu sync.Mutex
 
 	mu      sync.Mutex
 	members map[memberKey]memberAnswer
@@ -186,7 +198,8 @@ func (o *Outbox) prune(ctx context.Context) {
 		if retention <= 0 {
 			retention = 7 * 24 * time.Hour
 		}
-		if _, err := o.store.PruneMessages(o.clock().Add(-retention)); err != nil {
+		now := o.clock()
+		if _, err := o.store.PruneMessages(now.Add(-retention), now); err != nil {
 			log.Printf("❌ outbox: prune messages: %v", err)
 		}
 		select {
@@ -269,9 +282,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		}
 		if !member {
 			log.Printf("🔒 %s: user %s is in no chat of repository %d, DM not sent", name, p.Member.UserID, p.Member.RepoID)
-			if err := o.store.MarkDone(it.ID); err != nil {
-				log.Printf("❌ outbox: %v", err)
-			}
+			o.skip(it)
 			return
 		}
 	}
@@ -281,7 +292,35 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		o.retry(name, it, err)
 		return
 	}
-	if _, ok := o.editorFor(m, to, previous); ok && m.Caps().PerChatRate > 0 {
+	if p.ReplyKey != "" {
+		card, err := o.store.MessageFor(d.ID, p.ReplyKey)
+		if err != nil {
+			o.retry(name, it, err)
+			return
+		}
+		if card != nil && !card.CreatedAt.Before(p.QueuedAt) {
+			o.skip(it) // the card is new and already tells about the event
+			return
+		}
+		if card != nil && card.ChatID == to.ChatID {
+			to.ThreadID, to.ReplyTo = card.ThreadID, card.MessageID
+		}
+	}
+	// at is where the message is after delivery. A pull request card is edited
+	// where it was posted, whatever thread the chat uses for such events now.
+	at := to
+	editAt := func(to messenger.Target) messenger.Target {
+		if livepr.Has(p.N) && previous != nil {
+			to.ThreadID = previous.ThreadID
+		}
+		return to
+	}
+	_, editable := o.editorFor(m, editAt(to), previous)
+	if p.UpdateOnly && !editable {
+		o.skip(it)
+		return
+	}
+	if editable && m.Caps().PerChatRate > 0 {
 		updated, err := o.store.LatestMessageUpdate(d.ID)
 		if err != nil {
 			o.retry(name, it, err)
@@ -297,18 +336,29 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			return
 		}
 	}
-	edited := false
+	edited, skipped := false, false
 	deliver := func(to messenger.Target) ([]notify.Attempt, error) {
-		edited = false
-		if editor, ok := o.editorFor(m, to, previous); ok {
-			edited = true
-			atts, err := editor.EditNotification(ctx, to, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
+		edited, at = false, to
+		if editor, ok := o.editorFor(m, editAt(to), previous); ok {
+			edited, at = true, editAt(to)
+			atts, err := editor.EditNotification(ctx, at, messenger.MessageRef{ID: previous.MessageID, Format: previous.Format}, p.Lang, p.N)
+			if livepr.Has(p.N) && messenger.Classify(err) == messenger.ClassThreadNotFound {
+				err = messenger.ErrMessageNotFound // the card went with its thread
+			}
 			if !errors.Is(err, messenger.ErrMessageNotFound) {
 				return atts, err
 			}
-			edited = false
+			edited, at, previous = false, to, nil
+			if p.UpdateOnly {
+				skipped = true
+				return atts, nil
+			}
 			sent, sendErr := m.Send(ctx, to, p.Look, p.Lang, p.N)
 			return append(atts, sent...), sendErr
+		}
+		if p.UpdateOnly {
+			skipped = true
+			return nil, nil
 		}
 		return m.Send(ctx, to, p.Look, p.Lang, p.N)
 	}
@@ -323,7 +373,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		if err := o.store.ClearOutboxThread(it.ID); err != nil {
 			log.Printf("❌ outbox: %v", err)
 		}
-		to.ThreadID = ""
+		to.ThreadID, to.ReplyTo = "", ""
 		attempts, err = deliver(to)
 		o.count(name, attempts)
 	}
@@ -343,7 +393,7 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 			if err := o.store.SetOutboxThread(it.ID, id); err != nil {
 				log.Printf("❌ outbox: %v", err)
 			}
-			to.ThreadID = id
+			to.ThreadID, to.ReplyTo = id, ""
 			attempts, err = deliver(to)
 			o.count(name, attempts)
 		}
@@ -351,7 +401,11 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 
 	switch messenger.Classify(err) {
 	case messenger.ClassOK:
-		if err := o.completeMessage(it, to, p, previous, edited, attempts); err != nil {
+		if skipped {
+			o.skip(it)
+			return
+		}
+		if err := o.completeMessage(it, at, p, previous, edited, attempts); err != nil {
 			o.retry(name, it, err)
 			return
 		}
@@ -395,6 +449,13 @@ func (o *Outbox) send(ctx context.Context, name string, m messenger.Messenger, i
 		o.dead(it, err.Error())
 	default:
 		o.retry(name, it, err)
+	}
+}
+
+// skip finishes a row that has nothing to send.
+func (o *Outbox) skip(it *storage.OutboxItem) {
+	if err := o.store.MarkDone(it.ID); err != nil {
+		log.Printf("❌ outbox: %v", err)
 	}
 }
 
@@ -473,4 +534,12 @@ func (o *Outbox) count(name string, attempts []notify.Attempt) {
 			o.metrics.RichFallback()
 		}
 	}
+}
+
+// RequeueDead sends the dead rows of a delivery again, cards with what is
+// known about the request by now.
+func (o *Outbox) RequeueDead(deliveryRowID int64) (int, error) {
+	o.queueMu.Lock()
+	defer o.queueMu.Unlock()
+	return o.store.RequeueDead(deliveryRowID, o.clock(), o.refreshPayload)
 }

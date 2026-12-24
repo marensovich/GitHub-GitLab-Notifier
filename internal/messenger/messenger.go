@@ -45,6 +45,9 @@ type NotificationEditor interface {
 // Target is where a notification goes.
 type Target struct {
 	ChatID, ThreadID string
+	// ReplyTo is the ID of the message Send replies to, "" for none. The
+	// notification is still sent when that message no longer exists.
+	ReplyTo string
 }
 
 // Choice is a button of a reply. Data is at most 64 bytes.

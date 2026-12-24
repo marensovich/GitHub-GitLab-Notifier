@@ -15,13 +15,16 @@ type GitLabMergeRequestDto struct {
 	User             GitLabUser    `json:"user"`
 	Project          GitLabProject `json:"project"`
 	ObjectAttributes struct {
-		IID            int       `json:"iid"`
-		Title          string    `json:"title"`
-		Description    string    `json:"description"`
-		URL            string    `json:"url"`
-		SourceBranch   string    `json:"source_branch"`
-		TargetBranch   string    `json:"target_branch"`
-		Action         string    `json:"action"`
+		IID          int    `json:"iid"`
+		Title        string `json:"title"`
+		Description  string `json:"description"`
+		URL          string `json:"url"`
+		SourceBranch string `json:"source_branch"`
+		TargetBranch string `json:"target_branch"`
+		Action       string `json:"action"`
+		State        string `json:"state"`
+		// SystemAction names why GitLab itself, not a user, acted.
+		SystemAction   string    `json:"system_action"`
 		Draft          bool      `json:"draft"`
 		WorkInProgress bool      `json:"work_in_progress"`
 		UpdatedAt      Timestamp `json:"updated_at"`

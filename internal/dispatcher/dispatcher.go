@@ -20,6 +20,9 @@ type Result struct {
 	// PersonalOnly is true when Notification goes only to the people the
 	// event concerns (Skip is true then).
 	PersonalOnly bool
+	// Card replaces Notification in chats when it is set, whatever Skip
+	// says; personal messages always use Notification.
+	Card *handler.Card
 }
 
 // Dispatcher routes webhook events to the appropriate handler.
@@ -74,6 +77,18 @@ func (d *Dispatcher) Dispatch(lang i18n.Lang, p platform.Platform, eventName str
 		return d.unknown(lang, p, eventName)
 	}
 
+	res := d.handle(h, lang, eventName, payload)
+	if ch, ok := h.(handler.CardHandler); ok {
+		// A payload that cannot be read is already reported by handle.
+		if card, err := ch.Card(lang, payload); err == nil {
+			res.Card = card
+		}
+	}
+	return res
+}
+
+func (d *Dispatcher) handle(h handler.EventHandler, lang i18n.Lang, eventName string, payload []byte) Result {
+	eventType := h.GetEventType()
 	n, err := h.Handle(lang, payload)
 	if errors.Is(err, handler.ErrPersonalOnly) {
 		return Result{Notification: n, Topic: eventType.Topic, Skip: true, PersonalOnly: true}
@@ -82,7 +97,7 @@ func (d *Dispatcher) Dispatch(lang i18n.Lang, p platform.Platform, eventName str
 		return Result{Topic: eventType.Topic, Skip: true}
 	}
 	if err != nil {
-		log.Printf(i18n.T(d.lang, i18n.MsgErrorEventLog), *eventType, err)
+		log.Printf(i18n.T(d.lang, i18n.MsgErrorEventLog), eventType, err)
 		return Result{
 			Notification: notify.Notification{Heading: i18n.Tf(lang, i18n.MsgErrorEvent, eventName)},
 			Topic:        eventType.Topic,

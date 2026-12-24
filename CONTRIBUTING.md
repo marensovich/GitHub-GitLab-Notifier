@@ -84,6 +84,10 @@ Example: GitHub `discussion` events.
    with `itemView`, `ciView` or the other helpers in `internal/handler` so messages look consistent, and keep
    headings and labels as plain text: the renderers escape everything, so never put HTML into a notification.
 
+   If the event belongs to a pull or merge request, also implement the optional `Card` method
+   (`internal/handler/card.go`): chats then get the request's card and its reply, and `Handle` is used for personal
+   messages only. `go test ./internal/handler -run TestCardGolden -update` writes the `<case>.card.golden` files.
+
 3. **Register the handler** in `All()` in `internal/handler/handler.go`.
 
 4. **Add translations**: a `Msg...` constant in `internal/i18n/i18n.go` and the key in **every** file in `locales/`.

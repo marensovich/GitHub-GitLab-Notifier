@@ -94,12 +94,28 @@ func (m *Max) Send(ctx context.Context, t messenger.Target, _ string, lang i18n.
 	if rows := linkRow(r.Buttons); rows != nil {
 		atts = withKeyboard(rows)
 	}
-	msg, err := m.post(ctx, t.ChatID, newMessage{Text: r.Text, Format: FormatHTML, Attachments: atts})
-	id := ""
-	if msg != nil {
-		id = msg.Body.Mid
+	body := newMessage{Text: r.Text, Format: FormatHTML, Attachments: atts}
+	var attempts []notify.Attempt
+	send := func() error {
+		msg, err := m.post(ctx, t.ChatID, body)
+		id := ""
+		if msg != nil {
+			id = msg.Body.Mid
+		}
+		attempts = append(attempts, notify.Attempt{Format: FormatHTML, Err: err, MessageID: id})
+		return err
 	}
-	return []notify.Attempt{{Format: FormatHTML, Err: err, MessageID: id}}, err
+	if t.ReplyTo != "" {
+		body.Link = &replyLink{Type: "reply", Mid: t.ReplyTo}
+	}
+	err := send()
+	if body.Link != nil && (errors.Is(err, messenger.ErrRejected) || errors.Is(err, messenger.ErrChatGone)) {
+		// The message replied to may be gone, which MAX can report like a
+		// missing chat. Only a second refusal is about the chat.
+		body.Link = nil
+		err = send()
+	}
+	return attempts, err
 }
 
 var _ messenger.NotificationEditor = (*Max)(nil)
