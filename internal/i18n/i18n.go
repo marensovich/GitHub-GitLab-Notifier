@@ -171,6 +171,11 @@ const (
 	MsgMRMerged               = "mr_merged"
 	MsgMRReopened             = "mr_reopened"
 	MsgMRApproved             = "mr_approved"
+	MsgPRStatusDraft          = "pr_status_draft"
+	MsgPRStatusOpen           = "pr_status_open"
+	MsgPRStatusClosed         = "pr_status_closed"
+	MsgPRStatusMerged         = "pr_status_merged"
+	MsgFieldReviews           = "field_reviews"
 
 	// Issues and comments
 	MsgIssueOpened           = "issue_opened"
